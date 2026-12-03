@@ -38,3 +38,16 @@
 | Decision | Use Supabase as the server and model independent recovery by service-location pair. Use a deterministic assistant and isolate public visitors by drill membership. |
 | Verification | Checked the plan against the baseline scenario, reviewed Supabase Realtime authorization documentation, and checked the staged diff. Implementation and drill execution are pending. |
 | Commit or artifact | [One-month prototype plan](plan.md) |
+
+### Build the first recovery flow
+
+| Field | Record |
+| --- | --- |
+| Stage | Prototype build — single service-location recovery |
+| Task | Built reporting, assignment, acknowledgment, repair readiness, ward verification, and pair history. |
+| Codex capability | Application and migration editing, terminal checks, and Playwright browser automation. |
+| Actual model | not recorded |
+| Actual reasoning effort | not recorded |
+| Decision | Use the same PostgreSQL workflow and RLS in a Docker-free local PGlite demo. The Supabase client path uses Auth and private Realtime Broadcast. |
+| Verification | Production build passed. Vitest exercised database roles, invalid transitions, stale revisions, failed checks and reopening. Playwright passed the report-to-recovery flow in separate coordinator, responder, and narrow-screen ward contexts. The coordinator saw the ward's passing check without a page refresh in local demo mode. |
+| Commit or artifact | `Single-pair outage recovery end to end` |

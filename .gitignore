@@ -22,3 +22,10 @@ secrets.*
 *.jks
 id_rsa
 id_ed25519
+
+node_modules/
+dist/
+test-results/
+playwright-report/
+.demo-data/
+supabase/.temp/

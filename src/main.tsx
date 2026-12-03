@@ -1,0 +1,293 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { createRoot } from 'react-dom/client';
+import {
+  categories, formatTime, latest, localDemo, locations, ownerName, Rejected, request, watch,
+  type Pair, type Snapshot,
+} from './data';
+import './style.css';
+
+const initialUrl = new URL(location.href);
+const inviteToken = initialUrl.searchParams.get('invite');
+const savedDrill = initialUrl.searchParams.get('drill') || (!inviteToken && sessionStorage.getItem('desk-drill')) || '';
+const errorText = (error: unknown) => error instanceof Error ? error.message : String(error);
+
+type Submit = (operation: string, args: Record<string, unknown>) => Promise<boolean>;
+
+function App() {
+  const [drill, setDrill] = useState(savedDrill);
+  const [snapshot, setSnapshot] = useState<Snapshot>();
+  const [live, setLive] = useState(false);
+  const [lastSync, setLastSync] = useState('');
+  const [message, setMessage] = useState('');
+  const [pending, setPending] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const [selected, setSelected] = useState(location.hash.slice(1).split('/')[0]);
+  const refreshRef = useRef<() => void>(() => {});
+  const busy = useRef(false);
+
+  function enter(id: string) {
+    setSnapshot(undefined);
+    setLive(false);
+    setLastSync('');
+    setSelected('');
+    setReporting(false);
+    setDrill(id);
+    sessionStorage.setItem('desk-drill', id);
+    history.replaceState(null, '', '?drill=' + id);
+  }
+
+  async function start() {
+    if (busy.current) return;
+    busy.current = true;
+    setPending(true);
+    setMessage('');
+    try {
+      enter(inviteToken && initialUrl.searchParams.has('invite')
+        ? await request<string>('accept_invite', { token: inviteToken })
+        : await request<string>('new_drill'));
+      initialUrl.searchParams.delete('invite');
+    } catch (error) {
+      setMessage(errorText(error));
+    } finally {
+      busy.current = false;
+      setPending(false);
+    }
+  }
+
+  useEffect(() => {
+    const hash = () => setSelected(location.hash.slice(1).split('/')[0]);
+    window.addEventListener('hashchange', hash);
+    return () => window.removeEventListener('hashchange', hash);
+  }, []);
+
+  useEffect(() => {
+    if (!drill) return;
+    let active = true;
+    let connected = false;
+    let refreshing = false;
+    let queued = false;
+    let version = 0;
+    async function refresh() {
+      if (!active || !navigator.onLine) return;
+      if (refreshing) {
+        queued = true;
+        return;
+      }
+      refreshing = true;
+      const atStart = version;
+      try {
+        const result = await request<Snapshot>('snapshot', { drill });
+        if (!active || atStart !== version) return;
+        setSnapshot(result);
+        setLastSync(new Date().toISOString());
+        setLive(connected && navigator.onLine);
+      } catch (error) {
+        if (!active || atStart !== version) return;
+        setLive(false);
+        if (error instanceof Rejected && error.denied) {
+          setSnapshot(undefined);
+          setMessage(error.message);
+        }
+      } finally {
+        refreshing = false;
+        if (queued) {
+          queued = false;
+          void refresh();
+        }
+      }
+    }
+    refreshRef.current = refresh;
+    const stop = watch(drill, refresh, available => {
+      connected = available;
+      version++;
+      if (available) void refresh();
+      else setLive(false);
+    });
+    const offline = () => {
+      version++;
+      setLive(false);
+    };
+    window.addEventListener('offline', offline);
+    window.addEventListener('online', refresh);
+    void refresh();
+    const retry = window.setInterval(() => {
+      if (!localDemo) void refresh();
+    }, 10000);
+    return () => {
+      active = false;
+      stop();
+      clearInterval(retry);
+      window.removeEventListener('offline', offline);
+      window.removeEventListener('online', refresh);
+    };
+  }, [drill]);
+
+  const submit: Submit = async (operation, args) => {
+    if (busy.current) return false;
+    if (!live || !navigator.onLine) {
+      setMessage('Submission was not sent. Reconnect before retrying.');
+      return false;
+    }
+    busy.current = true;
+    setPending(true);
+    setMessage('Submitting… confirmation pending.');
+    try {
+      await request(operation, { d: drill, ...args });
+      setMessage('Submission confirmed.');
+      return true;
+    } catch (error) {
+      setMessage(error instanceof Rejected
+        ? 'Submission rejected. ' + error.message
+        : 'Submission unconfirmed. Check incident history after reconnecting before retrying.');
+      if (!(error instanceof Rejected)) setLive(false);
+      return false;
+    } finally {
+      refreshRef.current();
+      busy.current = false;
+      setPending(false);
+    }
+  };
+
+  const pair = snapshot?.pairs.find(item => item.id === selected);
+  const role = snapshot?.member.role;
+  const open = snapshot?.pairs.filter(item => item.status !== 'Verified') ?? [];
+  const verified = snapshot?.pairs.filter(item => item.status === 'Verified') ?? [];
+  return <>
+    <header className="top"><div className="top-inner">
+      <a className="brand" href={drill ? '?drill=' + drill : '/'}><span className="mark" aria-hidden="true">+</span><span>Outage Desk<small>Briar Lantern Hospital</small></span></a>
+      {drill && <div className="identity">
+        {snapshot && <span>{snapshot.member.label}</span>}
+        <span className={live ? 'connection online' : 'connection'} role="status">{live ? 'Connected' : 'Disconnected · data may be stale'}</span>
+      </div>}
+    </div></header>
+    <main>
+      {!drill ? <section className="welcome panel">
+        <h1>{inviteToken ? 'Join the drill' : 'Hospital Outage Desk Coordination'}</h1>
+        <p>{inviteToken ? 'Open the invited staff role for this fictional drill.' : 'Coordinate service outages and confirm recovery at each affected location.'}</p>
+        <button className="primary" disabled={pending} onClick={start}>{inviteToken ? 'Accept invitation' : 'Start a drill'}</button>
+      </section> : <>
+        <div className="page-head">
+          <div><h1>{role === 'coordinator' ? 'Coordinator dashboard' : role === 'ward' ? 'Ward verification' : role === 'responder' ? 'Repair assignments' : 'Outage handoff'}</h1>
+            {lastSync && <p>Last confirmed sync <time dateTime={lastSync}>{formatTime(lastSync)}</time></p>}
+          </div>
+          <div className="button-row">
+            {(role === 'ward' || role === 'coordinator') && <button className="primary" onClick={() => setReporting(!reporting)}>{reporting ? 'Close report form' : 'Report outage'}</button>}
+            <button disabled={pending} onClick={start}>Start a new drill</button>
+          </div>
+        </div>
+        {snapshot && <>
+          {reporting && <Report key={"report-" + drill} snapshot={snapshot} submit={submit} disabled={!live || pending} done={() => setReporting(false)} />}
+          {pair && <Detail key={pair.id} pair={pair} snapshot={snapshot} submit={submit} disabled={!live || pending} />}
+          {selected && !pair && <p role="status">This record is unavailable to this viewer.</p>}
+          <section className="panel list"><h2>Unresolved services <span>{open.length}</span></h2>
+            <PairList pairs={open} snapshot={snapshot} empty="No unresolved services in your view." />
+          </section>
+          <section className="panel list"><h2>Verified recovery <span>{verified.length}</span></h2>
+            <PairList pairs={verified} snapshot={snapshot} empty="No verified recoveries in your view." />
+          </section>
+          {role === 'coordinator' && <Invite key={"invite-" + drill} drill={drill} disabled={!live || pending} />}
+        </>}
+      </>}
+      {message && <p className="notice" role="status">{message}</p>}
+    </main>
+  </>;
+}
+
+function PairList({ pairs, snapshot, empty }: { pairs: Pair[]; snapshot: Snapshot; empty: string }) {
+  if (!pairs.length) return <p className="empty">{empty}</p>;
+  return <ul className="pair-list">{pairs.map(pair => {
+    const event = latest(snapshot, pair);
+    return <li key={pair.id}>
+      <div><a href={'#' + pair.id}>{pair.service}</a><small>{pair.location}</small></div>
+      <div><span className={'badge ' + (pair.status === 'Verified' ? 'verified' : pair.status === 'Awaiting ward verification' ? 'waiting' : '')}>{pair.status}</span><small>{ownerName(snapshot, pair)}</small></div>
+      <div>{event?.note ?? 'No update recorded'}{event && <small><time dateTime={event.recorded_at}>{formatTime(event.recorded_at)}</time></small>}</div>
+    </li>;
+  })}</ul>;
+}
+
+function Report({ snapshot, submit, disabled, done }: { snapshot: Snapshot; submit: Submit; disabled: boolean; done: () => void }) {
+  async function report(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    if (await submit('report_outage', Object.fromEntries(fields))) done();
+  }
+  return <section className="panel form-panel"><h2>Report an outage</h2>
+    <form onSubmit={report}>
+      <label>Incident title<input name="title" required maxLength={120} /></label>
+      <label>Service<input name="service" required maxLength={100} /></label>
+      <label>Category<select name="category">{categories.map(category => <option key={category}>{category}</option>)}</select></label>
+      <label>Location<select name="place">{(snapshot.member.location ? [snapshot.member.location] : locations).map(place => <option key={place}>{place}</option>)}</select></label>
+      <label>Observed impact<textarea name="note" required maxLength={1000} /></label>
+      <button className="primary" disabled={disabled}>Submit report</button>
+    </form>
+  </section>;
+}
+
+const actionNames: Record<string, string> = {
+  assign: 'Assign responder', acknowledge: 'Acknowledge assignment', update: 'Post repair update',
+  ready: 'Mark repair ready', pass: 'Confirm local recovery', fail: 'Record failed check', reopen: 'Reopen outage',
+};
+function Detail({ pair, snapshot, submit, disabled }: { pair: Pair; snapshot: Snapshot; submit: Submit; disabled: boolean }) {
+  const role = snapshot.member.role;
+  const actions: string[] = [];
+  if (role === 'coordinator' && pair.status !== 'Verified') actions.push('assign');
+  if (role === 'responder' && pair.status === 'Assigned') actions.push('acknowledge');
+  if (role === 'responder' && pair.status === 'In progress') actions.push('update', 'ready');
+  if (role === 'ward' && pair.status === 'Awaiting ward verification') actions.push('pass', 'fail');
+  if (role !== 'responder' && pair.status === 'Verified') actions.push('reopen');
+  const otherOwners = snapshot.people.filter(person => person.user_id !== pair.owner);
+  const incident = snapshot.incidents.find(item => item.id === pair.incident_id);
+  async function change(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const fields = new FormData(form, (event.nativeEvent as SubmitEvent).submitter);
+    const ok = await submit('change_pair', { item: pair.id, expected: pair.revision, ...Object.fromEntries(fields) });
+    if (ok) form.reset();
+  }
+  return <section className="panel form-panel" aria-label="Incident detail">
+    <div className="detail-head"><div><p>{incident?.title}</p><h2>{pair.service} · {pair.location}</h2></div><a href="#">Close detail</a></div>
+    <p><strong>{pair.status}</strong> · {ownerName(snapshot, pair)}</p>
+    {actions.length > 0 && <form onSubmit={change}>
+      {actions.includes('assign') && <label>Responder<select name="assigned" required>{otherOwners.map(person => <option key={person.user_id} value={person.user_id}>{person.label}</option>)}</select></label>}
+      {actions.includes('assign') && !otherOwners.length && <p>Invite another responder to make an assignment.</p>}
+      <label>{role === 'ward' ? 'Local check or reason' : 'Update note'}<textarea name="note" required maxLength={1000} /></label>
+      <div className="button-row">{actions.map(action => <button className="primary" key={action} name="operation" value={action} disabled={disabled || (action === 'assign' && !otherOwners.length)}>{actionNames[action]}</button>)}</div>
+    </form>}
+    <h3>Incident history</h3>
+    <ol className="timeline">{snapshot.events.filter(event => event.pair_id === pair.id).map(event =>
+      <li key={event.revision} id={pair.id + '/' + event.revision}><strong>{event.status}</strong><p>{event.note}</p><small>{event.actor} · <time dateTime={event.recorded_at}>{formatTime(event.recorded_at)}</time></small></li>
+    )}</ol>
+  </section>;
+}
+
+function Invite({ drill, disabled }: { drill: string; disabled: boolean }) {
+  const [role, setRole] = useState('responder');
+  const [link, setLink] = useState('');
+  const [error, setError] = useState('');
+  const [working, setWorking] = useState(false);
+  async function invite(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setLink('');
+    setError('');
+    setWorking(true);
+    const form = new FormData(event.currentTarget);
+    try {
+      const token = await request<string>('make_invite', { d: drill, staff_role: role, place: form.get('place') });
+      setLink(new URL('?invite=' + token, location.href).href);
+    } catch (failure) {
+      setError(errorText(failure));
+    } finally {
+      setWorking(false);
+    }
+  }
+  return <section className="panel form-panel"><h2>Invite drill staff</h2><form onSubmit={invite}>
+    <label>Staff role<select value={role} onChange={event => setRole(event.target.value)}><option value="responder">Responder</option><option value="ward">Ward staff</option></select></label>
+    {role === 'ward' && <label>Ward location<select name="place">{locations.map(place => <option key={place}>{place}</option>)}</select></label>}
+    <button disabled={disabled || working}>Create invitation</button>
+  </form>
+    {link && <label>Single-use link for a separate browser<input readOnly value={link} onFocus={event => event.currentTarget.select()} /></label>}
+    {error && <p role="status">{error}</p>}
+  </section>;
+}
+
+createRoot(document.getElementById('root')!).render(<App />);
