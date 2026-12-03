@@ -1,0 +1,24 @@
+# Local environment files
+.env
+.env.*
+!.env.example
+.envrc
+.direnv/
+*.local
+
+# Local credentials and keys
+.aws/
+.netrc
+.npmrc
+.pypirc
+credentials
+credentials.*
+secrets/
+secrets.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+id_rsa
+id_ed25519
