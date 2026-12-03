@@ -64,3 +64,16 @@
 | Decision | Use a fresh authorized snapshot for chat and payload-free Supabase refresh signals. Keep a Docker-free local demo that polls and runs the same SQL and RLS. |
 | Verification | `npm run build`, two Vitest tests, and four Playwright tests passed. In Chromium, lab verification left the pharmacy lift open, the pharmacy's failed check returned its pair to In progress, and reconnect recovered the lab update. Chat linked to timestamped events, a lab account saw no pharmacy owner, and an unrelated visitor could not open another drill's link. Dropping the report response left one recorded outage and an on-screen unconfirmed warning. Playwright ran against the local demo. The manual timed baseline has not been run. |
 | Commit or artifact | `Extend incidents, chat, and demo verification` |
+
+### Verify the live local Supabase stack
+
+| Field | Record |
+| --- | --- |
+| Stage | Prototype verification — Supabase Auth and Realtime |
+| Task | Started local Supabase through Podman, applied the migrations, generated ignored client configuration, and ran the browser suite against the Supabase backend. |
+| Codex capability | Local container setup, browser automation, and WebSocket frame assertions. |
+| Actual model | not recorded |
+| Actual reasoning effort | not recorded |
+| Decision | Add a Supabase test mode that checks the configured backend and observes a private Realtime refresh frame. Keep the injected response-drop test in the local demo suite. |
+| Verification | `npm run setup:local` succeeded. With `DRILL_TEST_BACKEND=supabase`, Playwright passed three interface cases and skipped the demo-only response-drop test. The tests observed broadcast frames, ward confirmation without reload, isolated drill access, chat source links, reconnection, and multi-service reporting. A separate persistent-demo check reopened its database and found both seeded pairs. |
+| Commit or artifact | `Verify recovery with live Supabase Auth and Realtime` |

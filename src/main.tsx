@@ -174,7 +174,7 @@ function App() {
   const open = filtered.filter(item => item.status !== 'Verified');
   const verified = filtered.filter(item => item.status === 'Verified');
   return <>
-    <header className="top"><div className="top-inner">
+    <header className="top" data-backend={localDemo ? 'demo' : 'supabase'}><div className="top-inner">
       <a className="brand" href={drill ? '?drill=' + drill : '/'}><span className="mark" aria-hidden="true">+</span><span>Outage Desk<small>Briar Lantern Hospital</small></span></a>
       {drill && <div className="identity">
         {snapshot && <span>{snapshot.member.label}</span>}

@@ -12,7 +12,19 @@ async function invite(desk: Page, staff: Page, role: 'responder' | 'ward', place
 }
 
 test('reports, assigns, repairs and verifies through a second browser', async ({ page: desk, browser }) => {
+  let refreshes = 0;
+  desk.on('websocket', socket => {
+    socket.on('framereceived', ({ payload }) => {
+      const refresh = typeof payload === 'string'
+        ? payload.includes('"broadcast"') && payload.includes('"refresh"')
+        : payload[0] === 4 && payload.includes('drill:') && payload.includes('refresh');
+      if (refresh) refreshes++;
+    });
+  });
   await desk.goto('/');
+  if (process.env.DRILL_TEST_BACKEND === 'supabase') {
+    await expect(desk.getByRole('banner')).toHaveAttribute('data-backend', 'supabase');
+  }
   await desk.getByRole('button', { name: 'Start a drill' }).click();
   await expect(desk.getByText('Connected', { exact: true })).toBeVisible();
   const responderSession = await browser.newContext();
@@ -47,6 +59,7 @@ test('reports, assigns, repairs and verifies through a second browser', async ({
   await ward.getByRole('button', { name: 'Confirm local recovery' }).click();
   await expect(desk.getByText('No unresolved services in your view.')).toBeVisible();
   await expect(desk.getByRole('region', { name: 'Incident detail' })).toContainText('Opened the fictional lab schedule');
+  if (process.env.DRILL_TEST_BACKEND === 'supabase') expect(refreshes).toBeGreaterThan(0);
   await wardSession.close();
 });
 
@@ -155,7 +168,7 @@ test('coordinator reports more than one service under the same incident', async 
 });
 
 test('labels a dropped submission as unconfirmed and recovers the recorded result', async ({ page }) => {
-  test.skip(Boolean(process.env.DRILL_TEST_URL), 'The transport fault intercepts only the local demo endpoint');
+  test.skip(Boolean(process.env.DRILL_TEST_URL) || process.env.DRILL_TEST_BACKEND === 'supabase', 'The transport fault intercepts only the local demo endpoint');
   await page.goto('/');
   await page.getByRole('button', { name: 'Start a drill' }).click();
   await expect(page.getByText('Connected', { exact: true })).toBeVisible();

@@ -41,7 +41,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Playwright launches the demo with an ephemeral database and exercises separate browser contexts. To run the same interface checks against a configured Supabase instance, start the app first and set `DRILL_TEST_URL` to its URL when running Playwright.
+Playwright launches the demo with an ephemeral database and exercises separate browser contexts. With local Supabase running and `.env.local` configured, run `DRILL_TEST_BACKEND=supabase npm run test:e2e` to check the Supabase path. To test an already running instance, set `DRILL_TEST_URL` to the app URL.
 
 ## Challenge stages
 
