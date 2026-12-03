@@ -25,3 +25,16 @@
 | Decision | Used service and ward as the unit of the drill. Kept items open while local recovery confirmation was pending. |
 | Verification | Checked the drill key against the fictional timeline and reviewed the staged changes for whitespace errors. Interviews and drill execution are pending. |
 | Commit or artifact | [Interview guide and baseline drill](understand.md) |
+
+### Plan the one-month prototype
+
+| Field | Record |
+| --- | --- |
+| Stage | Workflow design — Plan |
+| Task | Reviewed the repository and interview guide and documented the stack, workflow, roles, demo isolation, local setup targets, tests, and milestones. |
+| Codex capability | Repository inspection, official documentation lookup, Markdown editing, and Git verification. |
+| Actual model | not recorded |
+| Actual reasoning effort | not recorded |
+| Decision | Use Supabase as the server and model independent recovery by service-location pair. Use a deterministic assistant and isolate public visitors by drill membership. |
+| Verification | Checked the plan against the baseline scenario, reviewed Supabase Realtime authorization documentation, and checked the staged diff. Implementation and drill execution are pending. |
+| Commit or artifact | [One-month prototype plan](plan.md) |
