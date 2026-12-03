@@ -196,6 +196,10 @@ Local source release prepared as `v0.1.0`. GitHub publication remains pending: G
 - `DOCKER_HOST=unix:///tmp/hospital-ship-podman.sock npm run setup:local` succeeded. `DRILL_TEST_BACKEND=supabase npm test` passed all five workflow tests. `DRILL_TEST_BACKEND=supabase DRILL_TEST_PORT=4189 PLAYWRIGHT_BROWSERS_PATH=/tmp/hospital-browsers npm run test:e2e` passed four browser cases at `http://127.0.0.1:4189/` and skipped the local-demo-only response-drop injection.
 - Scanned tracked source history and the production bundle for common credential patterns. The scan found no matches. The source archive is generated from the tag with `git archive`.
 
+
+- Extracted the tagged archive into a fresh directory, installed from the lockfile, and ran `npm run demo -- --port 4190 --strictPort`. The local URL `http://127.0.0.1:4190/` returned HTTP success. `DRILL_TEST_URL=http://127.0.0.1:4190 PLAYWRIGHT_BROWSERS_PATH=/tmp/hospital-browsers npm run test:e2e -- --grep 'two browsers'` passed from the extracted source. The browser test checked drill isolation, two-window recovery, reconnection, and the unresolved lift in chat.
+- Scanned all 26 archive files. The archive excludes local environment files, Git metadata, installed dependencies, and generated drill data. The source archive SHA-256 is `04c8dbd8dfaa0c59bfa3ea4c493a8c53c33584744a71467fd3935a628810298d`.
+
 ## Automate
 
 Pending. Local regression scripts exist. No CI or scheduled challenge automation has been configured.
