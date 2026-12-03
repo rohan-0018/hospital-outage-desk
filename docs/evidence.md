@@ -51,3 +51,16 @@
 | Decision | Use the same PostgreSQL workflow and RLS in a Docker-free local PGlite demo. The Supabase client path uses Auth and private Realtime Broadcast. |
 | Verification | Production build passed. Vitest exercised database roles, invalid transitions, stale revisions, failed checks and reopening. Playwright passed the report-to-recovery flow in separate coordinator, responder, and narrow-screen ward contexts. The coordinator saw the ward's passing check without a page refresh in local demo mode. |
 | Commit or artifact | `Single-pair outage recovery end to end` |
+
+### Extend recovery to multiple services and add the desk assistant
+
+| Field | Record |
+| --- | --- |
+| Stage | Prototype build — multi-service incidents and demo |
+| Task | Seeded one fictional incident affecting the lab network and pharmacy lift. Added incident grouping, service filters, scoped chat with source links, connection and submission states, and local setup instructions. |
+| Codex capability | Application and migration editing, TypeScript build, Vitest, and Playwright browser automation. |
+| Actual model | not recorded |
+| Actual reasoning effort | not recorded |
+| Decision | Use a fresh authorized snapshot for chat and payload-free Supabase refresh signals. Keep a Docker-free local demo that polls and runs the same SQL and RLS. |
+| Verification | `npm run build`, two Vitest tests, and four Playwright tests passed. In Chromium, lab verification left the pharmacy lift open, the pharmacy's failed check returned its pair to In progress, and reconnect recovered the lab update. Chat linked to timestamped events, a lab account saw no pharmacy owner, and an unrelated visitor could not open another drill's link. Dropping the report response left one recorded outage and an on-screen unconfirmed warning. Playwright ran against the local demo. The manual timed baseline has not been run. |
+| Commit or artifact | `Extend incidents, chat, and demo verification` |

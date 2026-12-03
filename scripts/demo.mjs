@@ -18,6 +18,7 @@ export async function openDemo(path) {
         create role authenticated; create role anon;
       end if;
     end $$;
+    grant usage on schema auth to authenticated;
     create table if not exists public.demo_migrations(name text primary key);
   `);
   const folder = new URL('../supabase/migrations/', import.meta.url);
@@ -29,6 +30,7 @@ export async function openDemo(path) {
       await tx.query('insert into demo_migrations values($1)', [name]);
     });
   }
+  await db.exec("select private.expire_drills()");
   return db;
 }
 
@@ -42,6 +44,8 @@ export async function asUser(db, user, run) {
 
 const operations = {
   new_drill: [''],
+  start_seeded_drill: [''],
+  add_outage_pair: ['$1,$2,$3,$4,$5,$6', 'd', 'parent', 'service', 'category', 'place', 'note'],
   make_invite: ['$1,$2,$3', 'd', 'staff_role', 'place'],
   accept_invite: ['$1', 'token'],
   report_outage: ['$1,$2,$3,$4,$5,$6', 'd', 'title', 'service', 'category', 'place', 'note'],
@@ -69,14 +73,9 @@ export function demoMiddleware(database) {
       const user = hash.replace(/^(........)(....)(....)(....)(............)$/, '$1-$2-$3-$4-$5');
       const result = await asUser(await database, user, async tx => {
         if (operation === 'snapshot') {
-          const params = [args.drill];
-          const member = (await tx.query('select * from members where drill_id=$1', params)).rows[0];
-          if (!member) throw new Error('Drill access denied or expired');
-          const pairs = (await tx.query('select * from pairs where drill_id=$1 order by service,id', params)).rows;
-          const incidents = (await tx.query('select * from incidents where drill_id=$1', params)).rows;
-          const events = (await tx.query('select * from events where drill_id=$1 order by revision desc', params)).rows;
-          const people = (await tx.query('select * from drill_people($1)', params)).rows;
-          return { member, pairs, incidents, events, people };
+          const { rows } = await tx.query('select drill_snapshot($1) as result', [args.drill]);
+          if (!rows[0].result) throw new Error('Drill access denied or expired');
+          return rows[0].result;
         }
         if (!Object.hasOwn(operations, operation)) throw new Error('Unknown operation');
         const [parameters, ...fields] = operations[operation];

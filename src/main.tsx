@@ -4,6 +4,7 @@ import {
   categories, formatTime, latest, localDemo, locations, ownerName, Rejected, request, watch,
   type Pair, type Snapshot,
 } from './data';
+import { Chat } from './chat';
 import './style.css';
 
 const initialUrl = new URL(location.href);
@@ -21,6 +22,7 @@ function App() {
   const [message, setMessage] = useState('');
   const [pending, setPending] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const [filter, setFilter] = useState('');
   const [selected, setSelected] = useState(location.hash.slice(1).split('/')[0]);
   const refreshRef = useRef<() => void>(() => {});
   const busy = useRef(false);
@@ -31,12 +33,13 @@ function App() {
     setLastSync('');
     setSelected('');
     setReporting(false);
+    setFilter('');
     setDrill(id);
     sessionStorage.setItem('desk-drill', id);
     history.replaceState(null, '', '?drill=' + id);
   }
 
-  async function start() {
+  async function start(seeded = false) {
     if (busy.current) return;
     busy.current = true;
     setPending(true);
@@ -44,7 +47,7 @@ function App() {
     try {
       enter(inviteToken && initialUrl.searchParams.has('invite')
         ? await request<string>('accept_invite', { token: inviteToken })
-        : await request<string>('new_drill'));
+        : await request<string>(seeded ? 'start_seeded_drill' : 'new_drill'));
       initialUrl.searchParams.delete('invite');
     } catch (error) {
       setMessage(errorText(error));
@@ -150,8 +153,26 @@ function App() {
 
   const pair = snapshot?.pairs.find(item => item.id === selected);
   const role = snapshot?.member.role;
-  const open = snapshot?.pairs.filter(item => item.status !== 'Verified') ?? [];
-  const verified = snapshot?.pairs.filter(item => item.status === 'Verified') ?? [];
+  useEffect(() => {
+    const target = () => {
+      const anchor = location.hash.slice(1);
+      const element = document.getElementById(anchor);
+      if (element) {
+        element.focus({ preventScroll: true });
+        element.scrollIntoView({ block: 'nearest' });
+      }
+    };
+    target();
+    window.addEventListener('hashchange', target);
+    return () => window.removeEventListener('hashchange', target);
+  }, [pair?.id]);
+  const filtered = snapshot?.pairs.filter(item => {
+    const incident = snapshot.incidents.find(parent => parent.id === item.incident_id);
+    return [item.service, item.location, item.category, item.status, ownerName(snapshot, item), incident?.title]
+      .join(' ').toLowerCase().includes(filter.trim().toLowerCase());
+  }) ?? [];
+  const open = filtered.filter(item => item.status !== 'Verified');
+  const verified = filtered.filter(item => item.status === 'Verified');
   return <>
     <header className="top"><div className="top-inner">
       <a className="brand" href={drill ? '?drill=' + drill : '/'}><span className="mark" aria-hidden="true">+</span><span>Outage Desk<small>Briar Lantern Hospital</small></span></a>
@@ -164,7 +185,10 @@ function App() {
       {!drill ? <section className="welcome panel">
         <h1>{inviteToken ? 'Join the drill' : 'Hospital Outage Desk Coordination'}</h1>
         <p>{inviteToken ? 'Open the invited staff role for this fictional drill.' : 'Coordinate service outages and confirm recovery at each affected location.'}</p>
-        <button className="primary" disabled={pending} onClick={start}>{inviteToken ? 'Accept invitation' : 'Start a drill'}</button>
+        <div className="button-row start-actions">
+          <button className="primary" disabled={pending} onClick={() => start(!inviteToken)}>{inviteToken ? 'Accept invitation' : 'Start seeded drill'}</button>
+          {!inviteToken && <button disabled={pending} onClick={() => start()}>Start a drill</button>}
+        </div>
       </section> : <>
         <div className="page-head">
           <div><h1>{role === 'coordinator' ? 'Coordinator dashboard' : role === 'ward' ? 'Ward verification' : role === 'responder' ? 'Repair assignments' : 'Outage handoff'}</h1>
@@ -172,19 +196,22 @@ function App() {
           </div>
           <div className="button-row">
             {(role === 'ward' || role === 'coordinator') && <button className="primary" onClick={() => setReporting(!reporting)}>{reporting ? 'Close report form' : 'Report outage'}</button>}
-            <button disabled={pending} onClick={start}>Start a new drill</button>
+            <button disabled={pending} onClick={() => start()}>Start a new drill</button>
           </div>
         </div>
         {snapshot && <>
           {reporting && <Report key={"report-" + drill} snapshot={snapshot} submit={submit} disabled={!live || pending} done={() => setReporting(false)} />}
           {pair && <Detail key={pair.id} pair={pair} snapshot={snapshot} submit={submit} disabled={!live || pending} />}
           {selected && !pair && <p role="status">This record is unavailable to this viewer.</p>}
+          <label className="filter">Filter services<input type="search" value={filter} onChange={event => setFilter(event.target.value)}
+            placeholder="Service, location, status, or owner" /></label>
           <section className="panel list"><h2>Unresolved services <span>{open.length}</span></h2>
             <PairList pairs={open} snapshot={snapshot} empty="No unresolved services in your view." />
           </section>
           <section className="panel list"><h2>Verified recovery <span>{verified.length}</span></h2>
             <PairList pairs={verified} snapshot={snapshot} empty="No verified recoveries in your view." />
           </section>
+          <Chat key={"chat-" + drill} drill={drill} live={live} />
           {role === 'coordinator' && <Invite key={"invite-" + drill} drill={drill} disabled={!live || pending} />}
         </>}
       </>}
@@ -209,11 +236,19 @@ function Report({ snapshot, submit, disabled, done }: { snapshot: Snapshot; subm
   async function report(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
-    if (await submit('report_outage', Object.fromEntries(fields))) done();
+    const { parent, title, ...values } = Object.fromEntries(fields);
+    if (await (parent ? submit('add_outage_pair', { ...values, parent }) : submit('report_outage', { ...values, title }))) done();
   }
+  const [parent, setParent] = useState('');
   return <section className="panel form-panel"><h2>Report an outage</h2>
     <form onSubmit={report}>
-      <label>Incident title<input name="title" required maxLength={120} /></label>
+      {snapshot.member.role === 'coordinator' && snapshot.incidents.length > 0 && <label>Incident
+        <select name="parent" value={parent} onChange={event => setParent(event.target.value)}>
+          <option value="">New incident</option>
+          {snapshot.incidents.map(incident => <option key={incident.id} value={incident.id}>{incident.title}</option>)}
+        </select>
+      </label>}
+      {!parent && <label>Incident title<input name="title" required maxLength={120} /></label>}
       <label>Service<input name="service" required maxLength={100} /></label>
       <label>Category<select name="category">{categories.map(category => <option key={category}>{category}</option>)}</select></label>
       <label>Location<select name="place">{(snapshot.member.location ? [snapshot.member.location] : locations).map(place => <option key={place}>{place}</option>)}</select></label>
@@ -244,18 +279,20 @@ function Detail({ pair, snapshot, submit, disabled }: { pair: Pair; snapshot: Sn
     const ok = await submit('change_pair', { item: pair.id, expected: pair.revision, ...Object.fromEntries(fields) });
     if (ok) form.reset();
   }
-  return <section className="panel form-panel" aria-label="Incident detail">
+  return <section className="panel form-panel" id={pair.id} tabIndex={-1} aria-label="Incident detail">
     <div className="detail-head"><div><p>{incident?.title}</p><h2>{pair.service} · {pair.location}</h2></div><a href="#">Close detail</a></div>
     <p><strong>{pair.status}</strong> · {ownerName(snapshot, pair)}</p>
+    <p className="incident-pairs">Affected services in your view {snapshot.pairs.filter(item => item.incident_id === pair.incident_id)
+      .map(item => <a key={item.id} href={'#' + item.id} aria-current={item.id === pair.id ? 'true' : undefined}>{item.service} · {item.location}</a>)}</p>
     {actions.length > 0 && <form onSubmit={change}>
       {actions.includes('assign') && <label>Responder<select name="assigned" required>{otherOwners.map(person => <option key={person.user_id} value={person.user_id}>{person.label}</option>)}</select></label>}
       {actions.includes('assign') && !otherOwners.length && <p>Invite another responder to make an assignment.</p>}
       <label>{role === 'ward' ? 'Local check or reason' : 'Update note'}<textarea name="note" required maxLength={1000} /></label>
       <div className="button-row">{actions.map(action => <button className="primary" key={action} name="operation" value={action} disabled={disabled || (action === 'assign' && !otherOwners.length)}>{actionNames[action]}</button>)}</div>
     </form>}
-    <h3>Incident history</h3>
+    <h3>Service history</h3>
     <ol className="timeline">{snapshot.events.filter(event => event.pair_id === pair.id).map(event =>
-      <li key={event.revision} id={pair.id + '/' + event.revision}><strong>{event.status}</strong><p>{event.note}</p><small>{event.actor} · <time dateTime={event.recorded_at}>{formatTime(event.recorded_at)}</time></small></li>
+      <li key={event.revision} id={pair.id + '/' + event.revision} tabIndex={-1}><strong>{event.status}</strong><p>{event.note}</p><small>{event.actor}{event.owner_label && ' · Owner: ' + event.owner_label} · <time dateTime={event.recorded_at}>{formatTime(event.recorded_at)}</time></small></li>
     )}</ol>
   </section>;
 }

@@ -5,7 +5,7 @@ export const categories = ['Power', 'Water', 'Medical gases', 'Suction', 'Lifts'
 export type Role = 'coordinator' | 'responder' | 'ward';
 export type Status = 'Reported' | 'Assigned' | 'In progress' | 'Awaiting ward verification' | 'Verified';
 export type Pair = { id: string; incident_id: string; service: string; category: string; location: string; owner: string | null; status: Status; revision: number };
-export type PairEvent = { pair_id: string; revision: number; actor: string; action: string; note: string; status: Status; recorded_at: string };
+export type PairEvent = { pair_id: string; revision: number; actor: string; action: string; note: string; owner_label: string | null; status: Status; recorded_at: string };
 export type Incident = { id: string; title: string };
 export type Person = { user_id: string; label: string };
 export type Snapshot = {
@@ -13,7 +13,7 @@ export type Snapshot = {
   pairs: Pair[]; incidents: Incident[]; events: PairEvent[]; people: Person[];
 };
 const { VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: key } = import.meta.env;
-const supabase = url && key ? createClient(url, key, { auth: { storage: sessionStorage } }) : null;
+const supabase = import.meta.env.MODE !== 'demo' && url && key ? createClient(url, key, { auth: { storage: sessionStorage } }) : null;
 export const localDemo = !supabase;
 
 export class Rejected extends Error {
@@ -57,25 +57,14 @@ export async function request<T>(operation: string, args: Record<string, unknown
     return data.result;
   }
   await signIn();
-  if (operation === 'snapshot') {
-    const drill = String(args.drill);
-    const result = await Promise.all([
-      supabase.from('members').select('*').eq('drill_id', drill).maybeSingle(),
-      supabase.from('pairs').select('*').eq('drill_id', drill).order('service').order('id'),
-      supabase.from('incidents').select('*').eq('drill_id', drill),
-      supabase.from('events').select('*').eq('drill_id', drill).order('revision', { ascending: false }),
-      supabase.rpc('drill_people', { d: drill }),
-    ]);
-    for (const { error } of result) if (error) throw error;
-    const [member, pairs, incidents, events, people] = result.map(part => part.data);
-    if (!member) {
-      const error = new Rejected('Drill access denied or expired');
-      error.denied = true;
-      throw error;
-    }
-    return { member, pairs, incidents, events, people } as T;
+  const read = operation === 'snapshot';
+  const { data, error, status } = await supabase.rpc(read ? 'drill_snapshot' : operation,
+    read ? { d: args.drill } : args).abortSignal(AbortSignal.timeout(10000));
+  if (read && !error && !data) {
+    const denied = new Rejected('Drill access denied or expired');
+    denied.denied = true;
+    throw denied;
   }
-  const { data, error, status } = await supabase.rpc(operation, args).abortSignal(AbortSignal.timeout(10000));
   if (error) {
     if (status >= 400 && status < 500) throw new Rejected(error.message);
     throw new Error(error.message);

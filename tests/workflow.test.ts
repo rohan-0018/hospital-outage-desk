@@ -47,3 +47,26 @@ test('database enforces ownership, local verification, revisions and drill scope
   expect((await sql(coordinator, 'select action from events where pair_id=$1 and action in (\'pass\',\'fail\') order by revision', [id])).rows)
     .toEqual([{ action: 'fail' }, { action: 'pass' }]);
 });
+
+test('seeded pairs share an incident and reject duplicates and foreign drill references', async () => {
+  const coordinator = randomUUID();
+  const other = randomUUID();
+  const sql = (user: string, query: string, params: unknown[] = []) => asUser(db, user, tx => tx.query(query, params));
+  const { id } = (await sql(coordinator, 'select start_seeded_drill() as id')).rows[0];
+  const { id: otherDrill } = (await sql(other, 'select new_drill() as id')).rows[0];
+  const { result } = (await sql(coordinator, 'select drill_snapshot($1) as result', [id])).rows[0];
+  expect(result.incidents).toHaveLength(1);
+  expect(result.pairs.map(pair => [pair.service, pair.location])).toEqual([
+    ['Lab network', 'Lab'], ['Pharmacy lift', 'Pharmacy'],
+  ]);
+  expect((await sql(other, 'select drill_snapshot($1) as result', [id])).rows[0].result).toBeNull();
+  const parent = result.incidents[0].id;
+  const add = (user: string, drill: string, service: string, category: string, location: string) =>
+    sql(user, 'select add_outage_pair($1,$2,$3,$4,$5,$6)', [drill, parent, service, category, location, 'Fictional note']);
+  await expect(add(other, otherDrill, 'Lab network', 'IT/network', 'Lab')).rejects.toThrow(/unavailable/);
+  await expect(add(coordinator, id, 'lab network', 'IT/network', 'Lab')).rejects.toThrow(/duplicate/);
+  for (const category of ['Power', 'Water', 'Medical gases', 'Suction', 'Lifts', 'HVAC', 'IT/network', 'Phones', 'Equipment', 'Other']) {
+    await add(coordinator, id, 'Drill ' + category, category, 'Alder Ward');
+  }
+  expect((await sql(coordinator, 'select * from pairs where drill_id=$1 and incident_id=$2', [id, parent])).rows).toHaveLength(12);
+});

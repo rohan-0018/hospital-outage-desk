@@ -6,7 +6,9 @@
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run tests/workflow.test.ts",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "demo": "vite --mode demo --host 127.0.0.1",
+    "setup:local": "node scripts/setup-local.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

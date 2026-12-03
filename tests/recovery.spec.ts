@@ -49,3 +49,126 @@ test('reports, assigns, repairs and verifies through a second browser', async ({
   await expect(desk.getByRole('region', { name: 'Incident detail' })).toContainText('Opened the fictional lab schedule');
   await wardSession.close();
 });
+
+test('isolates a seeded multi-service incident while syncing recovery and chat', async ({ page: desk, browser }) => {
+  await desk.goto('/');
+  await desk.getByRole('button', { name: 'Start seeded drill' }).click();
+  await expect(desk.getByText('Connected', { exact: true })).toBeVisible();
+  const lab = desk.getByRole('link', { name: 'Lab network', exact: true });
+  const pharmacy = desk.getByRole('link', { name: 'Pharmacy lift', exact: true });
+  await expect(lab).toBeVisible();
+  await expect(pharmacy).toBeVisible();
+  await lab.click();
+  const detail = desk.getByRole('region', { name: 'Incident detail' });
+  await expect(detail).toContainText('Morning service interruption');
+  await expect(detail.getByRole('link', { name: 'Pharmacy lift · Pharmacy' })).toBeVisible();
+
+  const staffContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const staff = await staffContext.newPage();
+  await invite(desk, staff, 'responder');
+  await expect(detail.getByLabel('Responder').locator('option')).toHaveCount(1);
+
+  async function ready(service: string) {
+    await desk.getByRole('link', { name: service, exact: true }).click();
+    await detail.getByLabel('Update note').fill('Assigned for this drill.');
+    await detail.getByRole('button', { name: 'Assign responder' }).click();
+    await staff.getByRole('link', { name: service, exact: true }).click();
+    await staff.getByLabel('Update note').fill('Started work.');
+    await staff.getByRole('button', { name: 'Acknowledge assignment' }).click();
+    await expect(staff.getByRole('button', { name: 'Mark repair ready' })).toBeEnabled();
+    await staff.getByLabel('Update note').fill('Repair ready for local check.');
+    await staff.getByRole('button', { name: 'Mark repair ready' }).click();
+    await expect(detail).toContainText('Awaiting ward verification');
+  }
+  await ready('Lab network');
+  await ready('Pharmacy lift');
+
+  async function ask(page: Page, question: string) {
+    await page.getByLabel('Question').fill(question);
+    await page.getByRole('button', { name: 'Ask', exact: true }).click();
+  }
+  await ask(desk, 'Who owns the pharmacy lift repair?');
+  await expect(desk.locator('.answer')).toContainText(/Responder [0-9a-f]{8}/);
+  await desk.locator('.answer').getByRole('link', { name: 'Source update' }).click();
+  await expect(desk.locator('.timeline li:focus')).toContainText('Repair ready for local check');
+  await ask(desk, 'Which repairs are waiting for ward verification?');
+  await expect(desk.locator('.answer').getByRole('link', { name: 'Lab network · Lab' })).toBeVisible();
+  await expect(desk.locator('.answer').getByRole('link', { name: 'Pharmacy lift · Pharmacy' })).toBeVisible();
+
+  await staffContext.close();
+  const wardContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const ward = await wardContext.newPage();
+  await invite(desk, ward, 'ward', 'Lab');
+  await ask(ward, 'Who owns the pharmacy lift repair?');
+  await expect(ward.locator('.answer')).toContainText('The owner is unknown');
+  await expect(ward.getByRole('link', { name: 'Pharmacy lift', exact: true })).toHaveCount(0);
+  await ward.getByRole('link', { name: 'Lab network', exact: true }).click();
+  await ward.getByLabel('Local check or reason').fill('The fictional local terminal connects.');
+  await desk.context().setOffline(true);
+  await expect(desk.getByText('Disconnected · data may be stale')).toBeVisible();
+  await ward.getByRole('button', { name: 'Confirm local recovery' }).click();
+  await expect(ward.getByText('No unresolved services in your view.')).toBeVisible();
+  await desk.context().setOffline(false);
+  const open = desk.locator('section').filter({ has: desk.getByRole('heading', { name: 'Unresolved services' }) });
+  await expect(open.getByRole('link', { name: 'Pharmacy lift', exact: true })).toBeVisible();
+  await expect(open.getByRole('link', { name: 'Lab network', exact: true })).toHaveCount(0);
+  await ask(desk, 'What is still down?');
+  await expect(desk.locator('.answer')).toContainText('Pharmacy lift');
+  await expect(desk.locator('.answer')).not.toContainText('Lab network');
+
+  const otherContext = await browser.newContext();
+  const other = await otherContext.newPage();
+  await other.goto('/');
+  await other.getByRole('button', { name: 'Start a drill' }).click();
+  await expect(other.getByText('No unresolved services in your view.')).toBeVisible();
+  await other.goto(desk.url());
+  await expect(other.getByText('Drill access denied or expired')).toBeVisible();
+  await expect(other.getByRole('link', { name: 'Pharmacy lift', exact: true })).toHaveCount(0);
+  await otherContext.close();
+  await wardContext.close();
+  const pharmacyContext = await browser.newContext();
+  const pharmacyStaff = await pharmacyContext.newPage();
+  await invite(desk, pharmacyStaff, 'ward', 'Pharmacy');
+  await pharmacyStaff.getByRole('link', { name: 'Pharmacy lift', exact: true }).click();
+  await pharmacyStaff.getByLabel('Local check or reason').fill('The fictional lift failed its local availability check.');
+  await pharmacyStaff.getByRole('button', { name: 'Record failed check' }).click();
+  await expect(open).toContainText('The fictional lift failed its local availability check.');
+  await expect(open).toContainText('In progress');
+  await pharmacyContext.close();
+});
+
+test('coordinator reports more than one service under the same incident', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Start seeded drill' }).click();
+  await expect(page.getByText('Connected', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Report outage' }).click();
+  await page.locator('select[name=parent]').selectOption({ label: 'Morning service interruption' });
+  await page.getByLabel('Service', { exact: true }).fill('Alder Ward phones');
+  await page.getByLabel('Category').selectOption('Phones');
+  await page.locator('select[name=place]').selectOption('Alder Ward');
+  await page.getByLabel('Observed impact').fill('Internal extension unavailable in this fictional scenario.');
+  await page.getByRole('button', { name: 'Submit report' }).click();
+  await page.getByRole('link', { name: 'Alder Ward phones', exact: true }).click();
+  const detail = page.getByRole('region', { name: 'Incident detail' });
+  await expect(detail.getByRole('link', { name: 'Lab network · Lab' })).toBeVisible();
+  await expect(detail.getByRole('link', { name: 'Pharmacy lift · Pharmacy' })).toBeVisible();
+});
+
+test('labels a dropped submission as unconfirmed and recovers the recorded result', async ({ page }) => {
+  test.skip(Boolean(process.env.DRILL_TEST_URL), 'The transport fault intercepts only the local demo endpoint');
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Start a drill' }).click();
+  await expect(page.getByText('Connected', { exact: true })).toBeVisible();
+  await page.route('**/api/demo', async route => {
+    if (route.request().postDataJSON().operation !== 'report_outage') return route.continue();
+    await route.fetch();
+    await route.abort('failed');
+  });
+  await page.getByRole('button', { name: 'Report outage' }).click();
+  await page.getByLabel('Incident title').fill('Fictional lost response');
+  await page.getByLabel('Service', { exact: true }).fill('Supply tracker');
+  await page.getByLabel('Observed impact').fill('The fictional tracker is unreachable.');
+  await page.getByRole('button', { name: 'Submit report' }).click();
+  await expect(page.getByText('Submission unconfirmed.', { exact: false })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Supply tracker', exact: true })).toHaveCount(1);
+});
