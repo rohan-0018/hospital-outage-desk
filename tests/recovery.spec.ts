@@ -63,7 +63,7 @@ test('reports, assigns, repairs and verifies through a second browser', async ({
   await wardSession.close();
 });
 
-test('isolates a seeded multi-service incident while syncing recovery and chat', async ({ page: desk, browser }) => {
+test('two browsers keep the lift unresolved after lab recovery and catch up after reconnect', async ({ page: desk, browser }) => {
   await desk.goto('/');
   await desk.getByRole('button', { name: 'Start seeded drill' }).click();
   await expect(desk.getByText('Connected', { exact: true })).toBeVisible();
@@ -83,9 +83,11 @@ test('isolates a seeded multi-service incident while syncing recovery and chat',
 
   async function ready(service: string) {
     await desk.getByRole('link', { name: service, exact: true }).click();
+    await expect(detail.getByRole('heading', { name: service + ' ·', exact: false })).toBeVisible();
     await detail.getByLabel('Update note').fill('Assigned for this drill.');
     await detail.getByRole('button', { name: 'Assign responder' }).click();
     await staff.getByRole('link', { name: service, exact: true }).click();
+    await expect(staff.getByRole('region', { name: 'Incident detail' }).getByRole('heading', { name: service + ' ·', exact: false })).toBeVisible();
     await staff.getByLabel('Update note').fill('Started work.');
     await staff.getByRole('button', { name: 'Acknowledge assignment' }).click();
     await expect(staff.getByRole('button', { name: 'Mark repair ready' })).toBeEnabled();
@@ -115,19 +117,64 @@ test('isolates a seeded multi-service incident while syncing recovery and chat',
   await ask(ward, 'Who owns the pharmacy lift repair?');
   await expect(ward.locator('.answer')).toContainText('The owner is unknown');
   await expect(ward.getByRole('link', { name: 'Pharmacy lift', exact: true })).toHaveCount(0);
+  // The second browser also opens an authorized coordinator screen. Its separate ward
+  // tab retains the location restriction, so the test never grants ward access to the lift.
+  const mirror = await wardContext.newPage();
+  const deskSession = await desk.evaluate(() => Object.entries(sessionStorage));
+  await mirror.addInitScript(entries => {
+    for (const [key, value] of entries) sessionStorage.setItem(key, value);
+  }, deskSession);
+  await mirror.goto(desk.url());
+  await expect(mirror.getByText('Connected', { exact: true })).toBeVisible();
+
+  const openServices = (page: Page) => page.locator('section').filter({
+    has: page.getByRole('heading', { name: 'Unresolved services' }),
+  });
+  const open = openServices(desk);
   await ward.getByRole('link', { name: 'Lab network', exact: true }).click();
   await ward.getByLabel('Local check or reason').fill('The fictional local terminal connects.');
-  await desk.context().setOffline(true);
-  await expect(desk.getByText('Disconnected · data may be stale')).toBeVisible();
-  await ward.getByRole('button', { name: 'Confirm local recovery' }).click();
+  await ward.getByRole('button', { name: 'Confirm local recovery' }).evaluate(button => {
+    button.click();
+    button.click();
+  });
   await expect(ward.getByText('No unresolved services in your view.')).toBeVisible();
-  await desk.context().setOffline(false);
-  const open = desk.locator('section').filter({ has: desk.getByRole('heading', { name: 'Unresolved services' }) });
-  await expect(open.getByRole('link', { name: 'Pharmacy lift', exact: true })).toBeVisible();
-  await expect(open.getByRole('link', { name: 'Lab network', exact: true })).toHaveCount(0);
-  await ask(desk, 'What is still down?');
-  await expect(desk.locator('.answer')).toContainText('Pharmacy lift');
-  await expect(desk.locator('.answer')).not.toContainText('Lab network');
+  await expect(ward.locator('.timeline li').filter({ hasText: 'The fictional local terminal connects.' })).toHaveCount(1);
+
+  for (const coordinator of [desk, mirror]) {
+    const list = openServices(coordinator);
+    await expect(list.getByRole('link', { name: 'Pharmacy lift', exact: true })).toBeVisible();
+    await expect(list.getByRole('link', { name: 'Lab network', exact: true })).toHaveCount(0);
+    await ask(coordinator, 'What is still down?');
+    const answer = coordinator.locator('.answer');
+    await expect(answer).toContainText('Pharmacy lift');
+    await expect(answer).toContainText('Awaiting ward verification');
+    await expect(answer).not.toContainText('Lab network');
+  }
+
+  await wardContext.setOffline(true);
+  await expect(mirror.getByText('Disconnected · data may be stale')).toBeVisible();
+  await expect(mirror.getByRole('button', { name: 'Ask', exact: true })).toBeDisabled();
+  await desk.getByRole('link', { name: 'Lab network', exact: true }).click();
+  await expect(detail.getByRole('heading', { name: 'Lab network · Lab' })).toBeVisible();
+  const reopenNote = 'The fictional lab terminal dropped its connection again.';
+  await desk.getByLabel('Update note').fill(reopenNote);
+  await desk.getByRole('button', { name: 'Reopen outage' }).click();
+  await expect(open).toContainText(reopenNote);
+  await expect(openServices(mirror).getByRole('link', { name: 'Lab network', exact: true })).toHaveCount(0);
+
+  await wardContext.setOffline(false);
+  await expect(mirror.getByText('Connected', { exact: true })).toBeVisible();
+  const updatedRow = openServices(mirror).getByRole('listitem').filter({ hasText: 'Lab network' });
+  await expect(updatedRow).toContainText(reopenNote);
+  await expect(openServices(mirror).getByRole('link', { name: 'Pharmacy lift', exact: true })).toBeVisible();
+  await ask(mirror, 'What is still down?');
+  const mirrorAnswer = mirror.locator('.answer');
+  await expect(mirrorAnswer).toContainText('Pharmacy lift');
+  const chatUpdate = mirrorAnswer.getByRole('listitem').filter({ hasText: 'Lab network' });
+  await expect(chatUpdate).toContainText(reopenNote);
+  await expect(chatUpdate.locator('time')).toHaveAttribute('datetime', (await updatedRow.locator('time').getAttribute('datetime'))!);
+  await chatUpdate.getByRole('link', { name: 'Source update' }).click();
+  await expect(mirror.locator('.timeline li:focus')).toContainText(reopenNote);
 
   const otherContext = await browser.newContext();
   const other = await otherContext.newPage();
@@ -145,8 +192,9 @@ test('isolates a seeded multi-service incident while syncing recovery and chat',
   await pharmacyStaff.getByRole('link', { name: 'Pharmacy lift', exact: true }).click();
   await pharmacyStaff.getByLabel('Local check or reason').fill('The fictional lift failed its local availability check.');
   await pharmacyStaff.getByRole('button', { name: 'Record failed check' }).click();
-  await expect(open).toContainText('The fictional lift failed its local availability check.');
-  await expect(open).toContainText('In progress');
+  const pharmacyRow = open.getByRole('listitem').filter({ hasText: 'Pharmacy lift' });
+  await expect(pharmacyRow).toContainText('The fictional lift failed its local availability check.');
+  await expect(pharmacyRow).toContainText('In progress');
   await pharmacyContext.close();
 });
 

@@ -77,3 +77,26 @@
 | Decision | Add a Supabase test mode that checks the configured backend and observes a private Realtime refresh frame. Keep the injected response-drop test in the local demo suite. |
 | Verification | `npm run setup:local` succeeded. With `DRILL_TEST_BACKEND=supabase`, Playwright passed three interface cases and skipped the demo-only response-drop test. The tests observed broadcast frames, ward confirmation without reload, isolated drill access, chat source links, reconnection, and multi-service reporting. A separate persistent-demo check reopened its database and found both seeded pairs. |
 | Commit or artifact | `Verify recovery with live Supabase Auth and Realtime` |
+
+### Automate core workflow regressions
+
+| Field | Record |
+| --- | --- |
+| Stage | Prototype verification — workflow regressions |
+| Task | Added tests for competing writes, duplicate verification, restart persistence, and session isolation. Extended the browser drill to compare both coordinator screens and chat during partial recovery and after reconnect. |
+| Codex capability | Vitest, Playwright, Supabase integration checks, and trace inspection. |
+| Actual model | not recorded |
+| Actual reasoning effort | not recorded |
+| Decision | Used the same authorized coordinator identity in both screens and a separate ward identity to verify the lab. The ward's location restriction remained in effect. |
+| Verification | See commands and observations below. |
+| Commit or artifact | `Test workflow races, persistence, and cross-browser recovery` |
+
+- `npm test` — Four tests passed and the live Supabase test was skipped. The local SQL tests covered role checks, partial recovery, reopening, concurrent requests at the same revision, duplicate verification, and persistent data and isolation after reopening the database.
+- `DOCKER_HOST=unix:///tmp/hospital-podman-qa.sock npm run setup:local` — Supabase started on the temporary Podman socket and reused the ignored client configuration.
+- `DRILL_TEST_BACKEND=supabase npm test` — Five tests passed. In live Supabase, one competing repair update and one duplicate verification attempt committed per revision. Their competing requests received the stale-record rejection.
+- `npm run build` — TypeScript and Vite build passed.
+- `DRILL_TEST_PORT=4181 DRILL_TEST_BACKEND=supabase PLAYWRIGHT_BROWSERS_PATH=/tmp/hospital-browsers npm run test:e2e` — The browser drill timed out waiting for the pharmacy assignment. The trace showed the test began interacting before the new incident detail finished opening. Added explicit heading assertions before filling the selected service form.
+- `DRILL_TEST_PORT=4182 DRILL_TEST_BACKEND=supabase PLAYWRIGHT_BROWSERS_PATH=/tmp/hospital-browsers npm run test:e2e -- --output /tmp/hospital-qa-supabase` — Three passed, with the demo-only dropped-response test skipped. Both coordinator screens and both chat answers showed the unresolved lift after the lab's passing check. The offline screen displayed stale data, then retrieved the reopened lab outage on reconnect. Chat matched the dashboard update and timestamp, and its source link opened that history entry.
+- `DRILL_TEST_PORT=4183 PLAYWRIGHT_BROWSERS_PATH=/tmp/hospital-browsers npm run test:e2e -- --output /tmp/hospital-qa-demo` — The first attempt overlapped with the Supabase run and hit Vite's project lock. Reran the same command after the other server stopped. All four tests passed, including the dropped-response check.
+- `DOCKER_HOST=unix:///tmp/hospital-podman-qa.sock npx supabase stop` — Stopped the local test stack with its data backed up.
+- Manual verification — Inspected the Playwright trace to diagnose the initial failure. The workflow, reconnect, and chat checks were automated. The separate timed handoff baseline remains pending.
