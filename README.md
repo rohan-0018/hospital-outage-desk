@@ -10,6 +10,12 @@ This solo Build with Codex prototype gives **Briar Lantern Hospital**, a fiction
 | Ward or department staff | Report an outage at their location and verify local recovery. |
 | Responder | Acknowledge assigned work, record progress, and request local verification when a repair is ready. |
 
+## Challenge release
+
+**Tag:** `v0.1.0`. The source release runs locally with the quick start below. From an existing Git checkout, use `git switch --detach v0.1.0`. From the source archive, extract it and run the commands in the extracted project directory.
+
+GitHub publication is pending GitHub CLI authentication and creation of the public remote. A hosted URL is pending an authorized hosting target. See the [Ship evidence](docs/evidence.md#ship) for the tested local launch URL and verification results.
+
 ## Quick start and demo access
 
 Install Node.js **22.13 or newer**. From the repository root, run:

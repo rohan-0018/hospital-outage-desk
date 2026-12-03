@@ -178,7 +178,23 @@ First-time reader documentation and clean-checkout verification.
 
 ## Ship
 
-Pending. This checkout has no Git remote, GitHub CLI login was unavailable during the documentation check, and a hosted release URL and release artifacts are unavailable.
+Local source release prepared as `v0.1.0`. GitHub publication remains pending: GitHub CLI required login and this checkout had no remote. No matching owned or editable Sites project was available, and the only configured Supabase endpoint was local. Public release and hosted demo URLs are pending.
+
+| Field | Record |
+| --- | --- |
+| Stage | Ship |
+| Task | Verified the release from a clean checkout, including the judge's seeded drill, second-window recovery, and the chatbot. Prepared an annotated tag and source archive. |
+| Codex capability | Git and GitHub CLI inspection, Sites target discovery, clean builds, Vitest, Chromium browser automation, and credential-pattern checks. |
+| Actual model | not recorded |
+| Actual reasoning effort | not recorded |
+| Decision | Package tracked source for the Docker-free launch path, with the lockfile and migrations. Keep local runtime data and environment configuration outside the archive. |
+| Verification | See commands and observed results below. |
+| Commit or artifact | Local tag `v0.1.0`, archive `hospital-outage-desk-v0.1.0.tar.gz`, [launch instructions](../README.md#quick-start-and-demo-access). |
+
+- `npm ci` with the existing offline npm cache succeeded in a clean clone of `ebb0a88`. `npm run build` passed before creating any local environment file. `npm test` passed four workflow tests and skipped the live-Supabase-only check.
+- `DRILL_TEST_PORT=4188 PLAYWRIGHT_BROWSERS_PATH=/tmp/hospital-browsers npm run test:e2e` passed all five browser cases at `http://127.0.0.1:4188/`. A separate session could not open another drill. The Lab browser confirmed recovery, and the authorized dashboard and chatbot still showed the pharmacy lift as unresolved, with a link to its timestamped record.
+- `DOCKER_HOST=unix:///tmp/hospital-ship-podman.sock npm run setup:local` succeeded. `DRILL_TEST_BACKEND=supabase npm test` passed all five workflow tests. `DRILL_TEST_BACKEND=supabase DRILL_TEST_PORT=4189 PLAYWRIGHT_BROWSERS_PATH=/tmp/hospital-browsers npm run test:e2e` passed four browser cases at `http://127.0.0.1:4189/` and skipped the local-demo-only response-drop injection.
+- Scanned tracked source history and the production bundle for common credential patterns. The scan found no matches. The source archive is generated from the tag with `git archive`.
 
 ## Automate
 
