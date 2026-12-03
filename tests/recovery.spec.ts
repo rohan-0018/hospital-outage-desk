@@ -149,7 +149,18 @@ test('two browsers keep the lift unresolved after lab recovery and catch up afte
     await expect(answer).toContainText('Pharmacy lift');
     await expect(answer).toContainText('Awaiting ward verification');
     await expect(answer).not.toContainText('Lab network');
+    const liftRow = list.getByRole('listitem').filter({ hasText: 'Pharmacy lift' });
+    const liftAnswer = answer.getByRole('listitem').filter({ hasText: 'Pharmacy lift' });
+    await expect(liftAnswer.locator('time')).toHaveAttribute('datetime', (await liftRow.locator('time').getAttribute('datetime'))!);
   }
+
+  const mirrorAnswerAfterLabCheck = mirror.locator('.answer');
+  await mirrorAnswerAfterLabCheck.getByRole('link', { name: 'Pharmacy lift · Pharmacy', exact: true }).click();
+  const mirrorDetail = mirror.getByRole('region', { name: 'Incident detail' });
+  await expect(mirrorDetail.getByRole('heading', { name: 'Pharmacy lift · Pharmacy', exact: true })).toBeVisible();
+  await expect(mirrorDetail).toContainText('Awaiting ward verification');
+  await mirrorAnswerAfterLabCheck.getByRole('link', { name: 'Source update' }).click();
+  await expect(mirrorDetail.locator('.timeline li:focus')).toContainText('Repair ready for local check.');
 
   await ask(mirror, 'Has the lab network recovered?');
   await expect(mirror.locator('.answer')).toContainText('The ward recorded a passing local check.');

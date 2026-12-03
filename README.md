@@ -35,10 +35,10 @@ For the timed walkthrough, start the seeded drill and prepare three views in sep
 
 | Time | What to show |
 | --- | --- |
-| 0–20 s | On the coordinator dashboard, open **Lab network**. Show that it shares **Morning service interruption** with **Pharmacy lift**, which is also unresolved. Select the responder, enter an assignment note, and choose **Assign responder**. |
-| 20–45 s | In the responder view, open **Lab network**, enter a note, and choose **Acknowledge assignment**. Enter a second note and choose **Mark repair ready**. Point out **Awaiting ward verification** on the desk. |
+| 0–20 s | On the coordinator dashboard, open **Lab network**. Show that it shares **Morning service interruption** with **Pharmacy lift**, which is also unresolved. Assign both services to the same responder, entering an assignment note for each. |
+| 20–45 s | In the responder view, acknowledge each assignment with a note, then enter a second note and choose **Mark repair ready** for each. Point out **Awaiting ward verification** on both rows. |
 | 45–65 s | In the Lab view, open **Lab network** and enter a fictional local check such as “The lab terminal can reach the scheduling service.” Choose **Confirm local recovery**. |
-| 65–90 s | Back at the desk, show that the lab is verified and the pharmacy lift is still unresolved. In **Ask the outage desk**, ask **What is still down?** Open the pharmacy lift’s **Source update** to show the timestamped report. |
+| 65–90 s | Back at the desk, show that the lab is verified and the pharmacy lift is still unresolved. In **Ask the outage desk**, ask **What is still down?** Open the pharmacy lift’s **Source update** to show the timestamped repair update. |
 
 ## Architecture
 

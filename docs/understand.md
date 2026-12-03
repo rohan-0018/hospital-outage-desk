@@ -64,3 +64,10 @@ Missing rows: __________\
 Extra rows: __________\
 Incorrect or missing fields: __________\
 Elapsed time or timeout: __________
+
+
+## Acceptance scenario to verify
+
+Use the fictional **Morning service interruption** drill. Assign both the Lab network and Pharmacy lift to one responder, and have the responder mark both repairs ready. Sign in as Lab staff in a separate browser session and confirm the lab network only. The coordinator should still see the pharmacy lift open and awaiting ward verification. Ask **What is still down?** and check that the answer opens the pharmacy lift and its latest repair update.
+
+This is the requested functional acceptance scenario. The interview observations and timed facilitation drill remain pending. See the [browser regression](../tests/recovery.spec.ts) for the automated check and the [evidence log](evidence.md) for its results.

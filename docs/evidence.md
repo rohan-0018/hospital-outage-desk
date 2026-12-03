@@ -36,6 +36,24 @@ Commit `3bbb39a`.
 | Verification | Checked the drill key against the fictional timeline and reviewed the staged changes for whitespace errors. Interviews and drill execution are pending. |
 | Commit or artifact | [Interview guide and baseline drill](understand.md) |
 
+
+### Confirm the requested partial-recovery scenario
+
+| Field | Record |
+| --- | --- |
+| Stage | Understand — acceptance clarification and verification |
+| Task | Inspected source, migrations, Git history, tests, and all eight evidence stages. Added the requested Lab and Pharmacy scenario to the discovery notes and aligned the walkthrough. Strengthened the browser check to follow the pharmacy record and current update links from the exact chatbot question after lab verification. |
+| Codex capability | Repository inspection, evidence reconciliation, Playwright and Vitest verification. |
+| Actual model | not recorded |
+| Actual reasoning effort | not recorded |
+| Decision | Retain the existing Supabase stack and migrations. The optional PGlite demo uses the same SQL behind local session tokens and polling. Understand is the earliest unfinished stage because interviews and the timed handoff baseline require participant input. |
+| Verification | `npm run build` passed. `npm test` passed four tests with the Supabase-only case skipped. `DRILL_TEST_PORT=4191 PLAYWRIGHT_BROWSERS_PATH=/tmp/hospital-browsers npm run test:e2e` passed all five demo tests. After both repairs were marked ready, the lab passed its check and the pharmacy lift remained open in the second coordinator window. Its answer timestamp matched the open row, and both the pharmacy link and its latest repair event opened. |
+| Commit or artifact | [Acceptance scenario](understand.md#acceptance-scenario-to-verify) · [Browser regression](../tests/recovery.spec.ts) |
+
+- `DOCKER_HOST=unix:///tmp/hospital-continue-podman.sock npm run setup:local` started local Supabase. `DRILL_TEST_BACKEND=supabase npm test` passed all five workflow tests. `DRILL_TEST_BACKEND=supabase DRILL_TEST_PORT=4192 PLAYWRIGHT_BROWSERS_PATH=/tmp/hospital-browsers npm run test:e2e` passed four browser tests, including the updated dual-location acceptance case. The demo-only transport fault test was skipped on Supabase.
+
+The functional check uses scripted fictional roles. Interview responses and participant timing remain pending. Public release and GitHub Actions verification remain pending because the CLI has no authenticated GitHub session and the repository has no remote.
+
 ## Plan
 
 Prototype scope and acceptance criteria documented.
