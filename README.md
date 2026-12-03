@@ -85,6 +85,8 @@ DRILL_TEST_BACKEND=supabase npm test
 DRILL_TEST_BACKEND=supabase npm run test:e2e
 ```
 
+The [GitHub Actions workflow](.github/workflows/ci.yml) runs the production build, Vitest, and the full Chromium demo suite on pushes and pull requests. The browser suite includes the lab and pharmacy partial-recovery regression. The Supabase commands above exercise the local Supabase stack separately.
+
 Set `DRILL_TEST_URL` to test an already running app. See the [workflow tests](tests/workflow.test.ts), [browser tests](tests/recovery.spec.ts), and [evidence log](docs/evidence.md).
 
 ## Prototype limitations

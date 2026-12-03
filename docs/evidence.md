@@ -202,4 +202,34 @@ Local source release prepared as `v0.1.0`. GitHub publication remains pending: G
 
 ## Automate
 
-Pending. Local regression scripts exist. No CI or scheduled challenge automation has been configured.
+[Build and test workflow](../.github/workflows/ci.yml) is configured for push and pull request events. A GitHub-hosted run and its URL are pending. The GitHub CLI required login and this checkout has no remote.
+
+| Field | Record |
+| --- | --- |
+| Stage | Automate |
+| Task | Added production build, Vitest, and Chromium browser checks to GitHub Actions. Audited the evidence and verified the existing source release against the current runtime and launch instructions. |
+| Codex capability | Workflow editing, YAML validation, clean-checkout testing, Git integrity checks, and archive comparison. |
+| Actual model | not recorded |
+| Actual reasoning effort | not recorded |
+| Decision | Run the full demo browser suite in CI, including the two-window partial-recovery regression. Use ephemeral local demo storage so pull request jobs require no Supabase credentials. Keep the manually selectable live Supabase suite. |
+| Verification | Checked the workflow events, permissions, commands, and partial-recovery test. Compared the runnable application and setup files with `v0.1.0` and regenerated its source archive byte for byte. See local CI-equivalent results below. |
+| Commit or artifact | `Add build and test CI and audit challenge evidence` · [Partial-recovery regression](../tests/recovery.spec.ts) |
+
+### Submission audit
+
+| Requirement | Evidence and status |
+| --- | --- |
+| Public GitHub repository | Pending GitHub authentication and public remote creation. A repository URL is unavailable. |
+| Authentic commit history | The local history contains the recorded setup, planning, implementation, test, review, documentation, and release commits. `git fsck --strict --no-dangling` passed. |
+| Repository instructions | [AGENTS.md](../AGENTS.md) describes actual build, demo, test, and evidence conventions. |
+| Tests | [Vitest workflow tests](../tests/workflow.test.ts) and [Playwright browser tests](../tests/recovery.spec.ts) are in the repository. Local Supabase test results are recorded in Test and Ship. Hosted CI verification is pending. |
+| All eight stages | This evidence log retains artifacts and observations for Understand, Plan, Build, Test, Review, Document, Ship, and Automate, including pending work. Interviews and the timed handoff baseline remain pending. |
+| Actual settings | Model and reasoning effort were unavailable in the recorded sessions and are marked “not recorded.” |
+| Runnable release | Local `v0.1.0` source archive matches the tag. Application code, migrations, lockfile, and launch commands still match. The extracted archive was tested in Ship. Hosted demo and GitHub release URLs remain pending. |
+
+### Local CI-equivalent run
+
+- In a clean checkout, `CI=true npm ci` succeeded using the local npm cache and `CI=true npm run build` passed.
+- `CI=true npm test` passed four tests and skipped the opt-in live Supabase test.
+- With Chromium already available on this machine, `CI=true npx playwright install chromium` and `CI=true npm run test:e2e` completed. All five browser cases passed, including the lab passing its check while the pharmacy lift stayed unresolved and the second browser caught up after reconnect.
+- The runner's Ubuntu dependency installation and GitHub execution remain pending. No successful GitHub Actions URL is available to cite.
