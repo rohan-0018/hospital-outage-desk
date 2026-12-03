@@ -1,38 +1,67 @@
 # Hospital Outage Desk Coordination
 
-A solo Build with Codex prototype for **Briar Lantern Hospital**, a fictional hospital. Report outages, assign responders, and track local recovery separately for every service and location in an incident. A responder records when a repair is ready. Staff at the affected location confirm whether it works locally.
+A repair can be ready at the source while a ward still cannot use the service. When several locations are affected, a single incident status can hide which services remain down, who owns them, and what the next shift should check.
 
-## Run the demo
+This solo Build with Codex prototype gives **Briar Lantern Hospital**, a fictional hospital, one record per affected service and location. The operations desk assigns and tracks response work. Responders acknowledge assignments and post repair updates. Staff at the affected location record a passing or failed local check. A passing local check verifies only that service-location pair.
 
-Use Node.js 22.13 or newer.
+| User | Main tasks |
+| --- | --- |
+| Outage coordinator | Review unresolved services, assign responders, and hand over the latest confirmed updates. |
+| Ward or department staff | Report an outage at their location and verify local recovery. |
+| Responder | Acknowledge assigned work, record progress, and request local verification when a repair is ready. |
+
+## Quick start and demo access
+
+Install Node.js **22.13 or newer**. From the repository root, run:
 
 ```sh
 npm ci
 npm run demo
 ```
 
-Open the URL Vite prints. Choose **Start seeded drill** for the lab network and pharmacy lift incident, or **Start a drill** to report an outage from scratch. For a fresh browser role, open the invitation in a separate browser profile or private window. An invitation expires after 15 minutes and can be used once.
+Open the local URL printed by Vite, usually `http://127.0.0.1:5173`. Choose **Start seeded drill** to open the lab network and pharmacy lift incident as the coordinator. Choose **Start a drill** to begin with an empty desk. The demo runs locally without Docker, a Supabase account, or a paid AI key. A hosted release URL is pending.
 
-1. In the coordinator view, invite a responder and assign one of the seeded services.
-2. In the responder view, acknowledge the assignment, post an update if needed, and mark the repair ready.
-3. Invite ward staff for the affected location. Open that invitation in a fresh browser profile. Open the service and record the local check and its outcome.
-4. Observe the coordinator's dashboard. Only the pair with a passing local check moves to verified. A failed check returns its pair to the responder and retains the history.
+Use **Invite drill staff** to generate a responder or location-specific staff link. Open it in a separate browser profile or private window and select **Accept invitation**. Use a fresh private session for each role if your browser shares storage across private windows. Links expire after 15 minutes and can be used once. Drills expire after 24 hours.
 
-This Docker-free mode uses PGlite to run the same versioned PostgreSQL schema, workflow functions, and RLS on the local Vite server. It persists in the ignored `.demo-data/` directory. The server derives local test identities from random browser session tokens and refreshes records by polling once per second. Use the Supabase path below for Auth and Realtime.
+## 90-second walkthrough
 
-## Run with Supabase
+For the timed walkthrough, start the seeded drill and prepare three views in separate browser sessions. Open the coordinator desk, accept a responder invitation, and accept a **Ward staff → Lab** invitation. Keep each view open.
 
-With Docker running, use `npm ci`, `npm run setup:local`, and then `npm run dev`. Setup starts the CLI stack and writes an ignored `.env.local` with local browser configuration if the file is absent. `.env.example` shows both placeholders. To deliberately discard local database changes and replay the migrations, run `npx supabase db reset --local`.
+| Time | What to show |
+| --- | --- |
+| 0–20 s | On the coordinator dashboard, open **Lab network**. Show that it shares **Morning service interruption** with **Pharmacy lift**, which is also unresolved. Select the responder, enter an assignment note, and choose **Assign responder**. |
+| 20–45 s | In the responder view, open **Lab network**, enter a note, and choose **Acknowledge assignment**. Enter a second note and choose **Mark repair ready**. Point out **Awaiting ward verification** on the desk. |
+| 45–65 s | In the Lab view, open **Lab network** and enter a fictional local check such as “The lab terminal can reach the scheduling service.” Choose **Confirm local recovery**. |
+| 65–90 s | Back at the desk, show that the lab is verified and the pharmacy lift is still unresolved. In **Ask the outage desk**, ask **What is still down?** Open the pharmacy lift’s **Source update** to show the timestamped report. |
 
-For hosting, apply `supabase/migrations/` to the Supabase project and enable anonymous sign-ins. Configure Realtime for private channels, and configure Auth rate limits for the expected public demo traffic. Set the two front-end environment variables before `npm run build` and serve `dist/`. Each visitor starts a separate 24-hour drill with its own records. Membership checks scope all queries and private refresh signals, while invitations allow another browser to join a specific drill and role. The hosted database needs a scheduled expired-drill cleanup job if pg_cron is unavailable.
+## Architecture
 
-## How chat works
+- **Web client** uses React, TypeScript, and Vite. The dashboard, reporting and verification forms, incident history, and chat share a drill-scoped snapshot.
+- **Database** uses PostgreSQL. An incident contains service-location pairs with independent owners, statuses, and versioned event histories. Versioned [Supabase migrations](supabase/migrations/) define role checks, row-level security, transaction boundaries, and refresh signals. Writes check the expected revision to catch competing updates.
+- **Local demo** runs the same migrations and permissions in PGlite behind the Vite server. Data persists in ignored `.demo-data/`. The demo uses local session tokens and polls approximately once per second.
+- **Supabase mode** uses Supabase Auth and PostgreSQL, with private Realtime refresh signals. Each visitor gets a separate drill, and an invitation grants one role in that drill. A reconnect reloads authorized records.
 
-Ask **What is still down?**, **Who owns the pharmacy lift repair?**, or **Which repairs are waiting for ward verification?** Chat rereads the same authorized snapshot as the dashboard and uses deterministic TypeScript rules and templates. Answers link to the pair and the timestamped source update where available. Unknown or ambiguous records get an explicit response. Repairs awaiting a ward check are unresolved. No AI service, API key, or chat write access is required.
+### Run with Supabase
 
-When the connection drops, the desk labels the last received view as stale and disables new submissions. If a submission loses its confirmation in transit, check the record history after reconnecting before retrying.
+With Docker running, use:
 
-## Verification commands
+```sh
+npm ci
+npm run setup:local
+npm run dev
+```
+
+Setup starts the local Supabase stack and creates ignored `.env.local` with the local URL and publishable key if the file is absent. [.env.example](.env.example) lists the variables. To deliberately discard local database changes and reapply migrations, use `npx supabase db reset --local`.
+
+For a hosted instance, apply the migrations, enable anonymous sign-ins, configure private Realtime channels and Auth rate limits, and provide the browser configuration before `npm run build`. Serve `dist/` from a static host. Configure scheduled expired-drill cleanup if pg_cron is unavailable.
+
+## Chatbot behavior
+
+The assistant is read-only. Each question fetches the same authorized snapshot used by the dashboard. TypeScript rules answer questions about unresolved services, ownership, and local verification. Try **Who owns the pharmacy lift repair?** or **Which repairs are waiting for ward verification?**
+
+Answers cite the linked service and timestamped source update when available. The assistant flags missing or ambiguous evidence. It withdraws an answer if the authorized records change. The demo uses no model service or API key.
+
+## Tests
 
 ```sh
 npm run build
@@ -41,13 +70,20 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Playwright launches the demo with an ephemeral database and exercises separate browser contexts. With local Supabase running and `.env.local` configured, run `DRILL_TEST_BACKEND=supabase npm run test:e2e` to check the Supabase path. To test an already running instance, set `DRILL_TEST_URL` to the app URL.
+Vitest checks workflow rules, permissions, competing updates, and demo database persistence. Playwright launches the demo with an ephemeral database for browser, keyboard, reconnect, and isolation checks. Run browser suites one at a time in the same checkout.
 
-## Challenge stages
+With Supabase running and `.env.local` configured, run:
 
-1. Repository setup.
-2. [Workflow discovery](docs/understand.md) and [prototype plan](docs/plan.md).
-3. Prototype build.
-4. Verification and demo.
+```sh
+DRILL_TEST_BACKEND=supabase npm test
+DRILL_TEST_BACKEND=supabase npm run test:e2e
+```
 
-See the [evidence log](docs/evidence.md) for completed checks and outstanding verification.
+Set `DRILL_TEST_URL` to test an already running app. See the [workflow tests](tests/workflow.test.ts), [browser tests](tests/recovery.spec.ts), and [evidence log](docs/evidence.md).
+
+## Prototype limitations
+
+- The prototype uses fictional data for one hospital and simulated staff identities. It is for drills and demonstrations. Clinical use, staff identity integrations, and hospital production readiness have yet to be validated.
+- Chat supports a limited set of outage questions. Its responses depend on recorded updates and the viewer’s permissions.
+- The desk labels cached data stale when disconnected and pauses new submissions. An unconfirmed submission may have reached the server. Check its history after reconnecting before retrying.
+- Interviews, the timed handoff baseline, physical-device checks, and screen-reader checks remain pending. See the [interview guide](docs/understand.md) and [prototype plan](docs/plan.md).

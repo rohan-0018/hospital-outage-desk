@@ -1,6 +1,14 @@
 # Build with Codex evidence log
 
-## 2026-12-04
+All entries below are dated 2026-12-04. Commit IDs can be inspected with `git show <id>`.
+
+## Understand
+
+Interview guide and manual baseline prepared. Interviews and timed baseline are pending.
+
+[Interview guide and baseline drill](understand.md) · Commit `58e754e`
+
+### Repository setup
 
 | Field | Record |
 | --- | --- |
@@ -12,6 +20,8 @@
 | Decision | Created a separate project folder to preserve the workspace. Used a fictional project scope for the public prototype. |
 | Verification | `git status` reported that the parent workspace was outside a Git repository. GitHub CLI reported that login was required. Checked the staged file list, whitespace, and representative ignore rules before committing. |
 | Commit or artifact | README.md, AGENTS.md, .gitignore, and docs/evidence.md in the repository setup commit. |
+
+Commit `3bbb39a`.
 
 ### Understand the outage workflow
 
@@ -26,6 +36,12 @@
 | Verification | Checked the drill key against the fictional timeline and reviewed the staged changes for whitespace errors. Interviews and drill execution are pending. |
 | Commit or artifact | [Interview guide and baseline drill](understand.md) |
 
+## Plan
+
+Prototype scope and acceptance criteria documented.
+
+[Prototype plan and acceptance criteria](plan.md) · Commit `5f62fd6`
+
 ### Plan the one-month prototype
 
 | Field | Record |
@@ -38,6 +54,12 @@
 | Decision | Use Supabase as the server and model independent recovery by service-location pair. Use a deterministic assistant and isolate public visitors by drill membership. |
 | Verification | Checked the plan against the baseline scenario, reviewed Supabase Realtime authorization documentation, and checked the staged diff. Implementation and drill execution are pending. |
 | Commit or artifact | [One-month prototype plan](plan.md) |
+
+## Build
+
+Runnable local prototype implemented.
+
+[Database migrations](../supabase/migrations/) · Commits `adf13d1`, `bd5173d`
 
 ### Build the first recovery flow
 
@@ -64,6 +86,12 @@
 | Decision | Use a fresh authorized snapshot for chat and payload-free Supabase refresh signals. Keep a Docker-free local demo that polls and runs the same SQL and RLS. |
 | Verification | `npm run build`, two Vitest tests, and four Playwright tests passed. In Chromium, lab verification left the pharmacy lift open, the pharmacy's failed check returned its pair to In progress, and reconnect recovered the lab update. Chat linked to timestamped events, a lab account saw no pharmacy owner, and an unrelated visitor could not open another drill's link. Dropping the report response left one recorded outage and an on-screen unconfirmed warning. Playwright ran against the local demo. The manual timed baseline has not been run. |
 | Commit or artifact | `Extend incidents, chat, and demo verification` |
+
+## Test
+
+Automated workflow, browser, and local Supabase checks ran. The manual handoff baseline is pending.
+
+[Workflow tests](../tests/workflow.test.ts) · [Browser tests](../tests/recovery.spec.ts) · Commits `693b19a`, `cc1177e`
 
 ### Verify the live local Supabase stack
 
@@ -101,6 +129,12 @@
 - `DOCKER_HOST=unix:///tmp/hospital-podman-qa.sock npx supabase stop` — Stopped the local test stack with its data backed up.
 - Manual verification — Inspected the Playwright trace to diagnose the initial failure. The workflow, reconnect, and chat checks were automated. The separate timed handoff baseline remains pending.
 
+## Review
+
+Code and mobile keyboard review completed. Physical-device and screen-reader checks are pending.
+
+[Chat invalidation and source links](../src/chat.tsx) · [Mobile keyboard regression](../tests/recovery.spec.ts) · Commit `0cc7909`
+
 ### Review recovery accuracy and mobile reporting
 
 | Field | Record |
@@ -118,3 +152,34 @@
 - `DRILL_TEST_PORT=4184 PLAYWRIGHT_BROWSERS_PATH=/tmp/hospital-browsers npm run test:e2e` passed all five browser cases.
 - `DRILL_TEST_PORT=4185 DRILL_TEST_BACKEND=supabase PLAYWRIGHT_BROWSERS_PATH=/tmp/hospital-browsers npm run test:e2e` passed four cases and skipped the demo-only injected transport fault. The isolation and reconnect checks passed on both backends.
 - `npm ci --offline --cache /tmp/hospital-npm` and `npm run build` passed in a fresh temporary source tree with the review changes. The timed handoff baseline and a physical-device or screen-reader session were not run.
+
+## Document
+
+First-time reader documentation and clean-checkout verification.
+
+[README and walkthrough](../README.md) · [Repository instructions](../AGENTS.md)
+
+| Field | Record |
+| --- | --- |
+| Stage | Document |
+| Task | Rewrote the first-time setup and 90-second walkthrough, checked repository instructions against the actual scripts, and grouped existing evidence under the eight challenge stages. |
+| Codex capability | Repository inspection, Markdown editing, clean-checkout setup, and Playwright verification. |
+| Actual model | not recorded |
+| Actual reasoning effort | not recorded |
+| Decision | Lead with the Docker-free demo and keep the Supabase setup separate. The walkthrough begins with roles prepared and leaves the lift unresolved when the lab verifies. |
+| Verification | See clean-checkout results below. |
+| Commit or artifact | `Document the prototype and organize challenge evidence` |
+
+- Cloned the repository locally without hardlinks, copied in the documentation changes, and used Node.js 22.23.1. `npm ci` succeeded using the existing offline npm cache. `npm run build` passed, and `npm test` passed four tests with the Supabase-only case skipped.
+- `npm run demo -- --port 4187 --strictPort` started the app without existing environment or database files. `npx playwright install chromium` succeeded with the local browser cache. `DRILL_TEST_URL=http://127.0.0.1:4187 npm run test:e2e` passed four browser tests against that server and skipped the demo-endpoint fault injection reserved for the self-launched suite. The seeded lab recovery left the pharmacy lift unresolved.
+- `DOCKER_HOST=unix:///tmp/hospital-docs-podman.sock npm run setup:local` started Supabase and created a fresh ignored `.env.local`.
+- The self-launched `npm run test:e2e` suite passed all five cases. `DRILL_TEST_BACKEND=supabase npm test` passed all five tests, and `DRILL_TEST_BACKEND=supabase npm run test:e2e` passed four with the demo-only fault injection skipped.
+- Checked every relative Markdown target, the eight stage headings, and the existence of the recorded commit IDs. The 90 seconds is a walkthrough time budget. A timed human dry run remains pending.
+
+## Ship
+
+Pending. This checkout has no Git remote, GitHub CLI login was unavailable during the documentation check, and a hosted release URL and release artifacts are unavailable.
+
+## Automate
+
+Pending. Local regression scripts exist. No CI or scheduled challenge automation has been configured.

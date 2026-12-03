@@ -1,8 +1,8 @@
 # Working on Hospital Outage Desk Coordination
 
-- Read README.md and docs/evidence.md at the start of each session. Check Git status and preserve existing changes.
-- Keep each change focused on the current challenge stage. Check existing code and project conventions before introducing dependencies or changing the workflow.
-- Use fictional hospital names, staff, and outage records in code, fixtures, screenshots, examples, and documentation. Keep patient data, internal incident records, and credentials out of the public repository.
-- Store local configuration in ignored environment files. If an example configuration is needed, use placeholder values. Review staged changes before committing or pushing.
-- Verify changes through the normal entry point when one exists. Record the commands run, their outcomes, and any checks still pending.
-- Update docs/evidence.md with the date, stage, completed task, Codex capability used, actual model and reasoning effort when available, decision, verification, and a commit or artifact reference. Use “not recorded” when a setting is unavailable.
+- Start with `git status --short --branch`. Read README.md and docs/evidence.md, and preserve existing work. Use docs/plan.md for the acceptance criteria.
+- Run `npm ci` with Node.js 22.13 or newer. Use `npm run demo` for the Docker-free demo. For Supabase, start Docker, run `npm run setup:local`, and then use `npm run dev`.
+- Keep fixtures fictional. Put database changes in new files under `supabase/migrations/`. Keep secrets and local configuration out of Git, and use placeholders in `.env.example`.
+- Preserve per-service-location status, owner, and revision history. A responder can mark repair ready. Only the affected ward or department can confirm local recovery. Enforce role and drill isolation in PostgreSQL and use the same authorized records for chat and the dashboard.
+- Run `npm run build` and `npm test` for changes to the app or workflow. For browser changes, install Chromium with `npx playwright install chromium` and run `npm run test:e2e`. With local Supabase configured, prefix either test command with `DRILL_TEST_BACKEND=supabase` to cover that backend. Run one Playwright suite at a time per checkout.
+- Keep commits scoped to working milestones. In docs/evidence.md, log work actually performed under the relevant stage. Include the date, task, Codex capability, actual model and reasoning effort if available, decision, exact checks and results, and a commit or artifact reference. Use “not recorded” for unavailable settings and mark unfinished work pending.
