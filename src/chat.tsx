@@ -44,7 +44,11 @@ export function answer(question: string, snapshot: Snapshot) {
   return result('I can answer questions about outage status, owners, and ward verification. Try one of the examples.');
 }
 
-export function Chat({ drill, live }: { drill: string; live: boolean }) {
+function recordVersion(snapshot: Snapshot) {
+  return JSON.stringify(snapshot.pairs.map(pair => [pair.id, pair.revision]));
+}
+
+export function Chat({ drill, live, current }: { drill: string; live: boolean; current: Snapshot }) {
   const [question, setQuestion] = useState('');
   const [asked, setAsked] = useState('');
   const [response, setResponse] = useState<{ snapshot: Snapshot; text: string; pairs: Pair[]; readAt: string }>();
@@ -66,6 +70,7 @@ export function Chat({ drill, live }: { drill: string; live: boolean }) {
       setLoading(false);
     }
   }
+  const recordsChanged = response && recordVersion(response.snapshot) !== recordVersion(current);
   return <section className="panel form-panel"><h2>Ask the outage desk</h2>
     <p>Read-only answers from the incident records visible to you.</p>
     <div className="chat-examples">{examples.map(example =>
@@ -77,7 +82,8 @@ export function Chat({ drill, live }: { drill: string; live: boolean }) {
     <div aria-live="polite">
       {loading && <p>Reading incident records…</p>}
       {error && <p>{error}</p>}
-      {response && <div className="answer">
+      {recordsChanged && <p>Outage records have changed. Ask again for the current answer.</p>}
+      {response && !recordsChanged && <div className="answer">
         <strong>{asked}</strong>
         <p>{response.text}</p>
         <small>{live ? 'Records read' : 'Stale answer · records last read'} <time dateTime={response.readAt}>{formatTime(response.readAt)}</time></small>

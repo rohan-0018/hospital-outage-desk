@@ -26,6 +26,8 @@ function App() {
   const [selected, setSelected] = useState(location.hash.slice(1).split('/')[0]);
   const refreshRef = useRef<() => void>(() => {});
   const busy = useRef(false);
+  const reportToggle = useRef<HTMLButtonElement>(null);
+  const filterInput = useRef<HTMLInputElement>(null);
 
   function enter(id: string) {
     setSnapshot(undefined);
@@ -37,6 +39,11 @@ function App() {
     setDrill(id);
     sessionStorage.setItem('desk-drill', id);
     history.replaceState(null, '', '?drill=' + id);
+  }
+
+  function closeReport() {
+    setReporting(false);
+    reportToggle.current?.focus();
   }
 
   async function start(seeded = false) {
@@ -172,6 +179,8 @@ function App() {
       .join(' ').toLowerCase().includes(filter.trim().toLowerCase());
   }) ?? [];
   const open = filtered.filter(item => item.status !== 'Verified');
+  const openTotal = snapshot?.pairs.filter(item => item.status !== 'Verified').length ?? 0;
+  const filtering = Boolean(filter.trim());
   const verified = filtered.filter(item => item.status === 'Verified');
   return <>
     <header className="top" data-backend={localDemo ? 'demo' : 'supabase'}><div className="top-inner">
@@ -195,27 +204,35 @@ function App() {
             {lastSync && <p>Last confirmed sync <time dateTime={lastSync}>{formatTime(lastSync)}</time></p>}
           </div>
           <div className="button-row">
-            {(role === 'ward' || role === 'coordinator') && <button className="primary" onClick={() => setReporting(!reporting)}>{reporting ? 'Close report form' : 'Report outage'}</button>}
+            {(role === 'ward' || role === 'coordinator') && <button className="primary" ref={reportToggle} aria-expanded={reporting} aria-controls={reporting ? "outage-report" : undefined} aria-disabled={pending} onClick={() => {
+              if (pending) return;
+              if (reporting) closeReport();
+              else { setMessage(''); setReporting(true); }
+            }}>{reporting ? 'Close report form' : 'Report outage'}</button>}
             <button disabled={pending} onClick={() => start()}>Start a new drill</button>
           </div>
         </div>
+        <div role="status" className={!reporting && message ? 'notice' : undefined}>{!reporting && message}</div>
         {snapshot && <>
-          {reporting && <Report key={"report-" + drill} snapshot={snapshot} submit={submit} disabled={!live || pending} done={() => setReporting(false)} />}
+          {reporting && <Report key={"report-" + drill} snapshot={snapshot} submit={submit} disabled={!live || pending} pending={pending} message={message} done={closeReport} />}
           {pair && <Detail key={pair.id} pair={pair} snapshot={snapshot} submit={submit} disabled={!live || pending} />}
           {selected && !pair && <p role="status">This record is unavailable to this viewer.</p>}
-          <label className="filter">Filter services<input type="search" value={filter} onChange={event => setFilter(event.target.value)}
+          <label className="filter">Filter services<input ref={filterInput} type="search" value={filter} onChange={event => setFilter(event.target.value)}
             placeholder="Service, location, status, or owner" /></label>
-          <section className="panel list"><h2>Unresolved services <span>{open.length}</span></h2>
-            <PairList pairs={open} snapshot={snapshot} empty="No unresolved services in your view." />
+          <section className="panel list"><h2>Unresolved services <span>{openTotal}</span></h2>
+            {filtering && <div className="filter-summary"><p>Showing {open.length} of {openTotal} unresolved services</p>
+              <button onClick={() => { setFilter(''); filterInput.current?.focus(); }}>Clear filter</button></div>}
+            <PairList pairs={open} snapshot={snapshot} empty={filtering && openTotal
+              ? 'No unresolved services match this filter.' : 'No unresolved services in your view.'} />
           </section>
           <section className="panel list"><h2>Verified recovery <span>{verified.length}</span></h2>
             <PairList pairs={verified} snapshot={snapshot} empty="No verified recoveries in your view." />
           </section>
-          <Chat key={"chat-" + drill} drill={drill} live={live} />
+          <Chat key={"chat-" + drill} drill={drill} live={live} current={snapshot} />
           {role === 'coordinator' && <Invite key={"invite-" + drill} drill={drill} disabled={!live || pending} />}
         </>}
       </>}
-      {message && <p className="notice" role="status">{message}</p>}
+      {!drill && message && <p className="notice" role="status">{message}</p>}
     </main>
   </>;
 }
@@ -232,7 +249,11 @@ function PairList({ pairs, snapshot, empty }: { pairs: Pair[]; snapshot: Snapsho
   })}</ul>;
 }
 
-function Report({ snapshot, submit, disabled, done }: { snapshot: Snapshot; submit: Submit; disabled: boolean; done: () => void }) {
+function Report({ snapshot, submit, disabled, pending, message, done }: {
+  snapshot: Snapshot; submit: Submit; disabled: boolean; pending: boolean; message: string; done: () => void;
+}) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { heading.current?.focus(); }, []);
   async function report(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
@@ -240,8 +261,10 @@ function Report({ snapshot, submit, disabled, done }: { snapshot: Snapshot; subm
     if (await (parent ? submit('add_outage_pair', { ...values, parent }) : submit('report_outage', { ...values, title }))) done();
   }
   const [parent, setParent] = useState('');
-  return <section className="panel form-panel"><h2>Report an outage</h2>
+  return <section className="panel form-panel" id="outage-report" aria-labelledby="outage-report-heading">
+    <h2 id="outage-report-heading" ref={heading} tabIndex={-1}>Report an outage</h2>
     <form onSubmit={report}>
+      <fieldset className="report-fields" disabled={pending}>
       {snapshot.member.role === 'coordinator' && snapshot.incidents.length > 0 && <label>Incident
         <select name="parent" value={parent} onChange={event => setParent(event.target.value)}>
           <option value="">New incident</option>
@@ -254,6 +277,8 @@ function Report({ snapshot, submit, disabled, done }: { snapshot: Snapshot; subm
       <label>Location<select name="place">{(snapshot.member.location ? [snapshot.member.location] : locations).map(place => <option key={place}>{place}</option>)}</select></label>
       <label>Observed impact<textarea name="note" required maxLength={1000} /></label>
       <button className="primary" disabled={disabled}>Submit report</button>
+      </fieldset>
+      <div role="status" className={message ? 'notice' : undefined}>{message}</div>
     </form>
   </section>;
 }

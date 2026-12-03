@@ -151,6 +151,8 @@ test('two browsers keep the lift unresolved after lab recovery and catch up afte
     await expect(answer).not.toContainText('Lab network');
   }
 
+  await ask(mirror, 'Has the lab network recovered?');
+  await expect(mirror.locator('.answer')).toContainText('The ward recorded a passing local check.');
   await wardContext.setOffline(true);
   await expect(mirror.getByText('Disconnected · data may be stale')).toBeVisible();
   await expect(mirror.getByRole('button', { name: 'Ask', exact: true })).toBeDisabled();
@@ -160,12 +162,16 @@ test('two browsers keep the lift unresolved after lab recovery and catch up afte
   await desk.getByLabel('Update note').fill(reopenNote);
   await desk.getByRole('button', { name: 'Reopen outage' }).click();
   await expect(open).toContainText(reopenNote);
+  await expect(desk.getByText('Outage records have changed. Ask again for the current answer.')).toBeVisible();
+  await expect(desk.locator('.answer')).toHaveCount(0);
   await expect(openServices(mirror).getByRole('link', { name: 'Lab network', exact: true })).toHaveCount(0);
 
   await wardContext.setOffline(false);
   await expect(mirror.getByText('Connected', { exact: true })).toBeVisible();
   const updatedRow = openServices(mirror).getByRole('listitem').filter({ hasText: 'Lab network' });
   await expect(updatedRow).toContainText(reopenNote);
+  await expect(mirror.getByText('Outage records have changed. Ask again for the current answer.')).toBeVisible();
+  await expect(mirror.locator('.answer')).toHaveCount(0);
   await expect(openServices(mirror).getByRole('link', { name: 'Pharmacy lift', exact: true })).toBeVisible();
   await ask(mirror, 'What is still down?');
   const mirrorAnswer = mirror.locator('.answer');
@@ -232,4 +238,48 @@ test('labels a dropped submission as unconfirmed and recovers the recorded resul
   await page.getByRole('button', { name: 'Submit report' }).click();
   await expect(page.getByText('Submission unconfirmed.', { exact: false })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Supply tracker', exact: true })).toHaveCount(1);
+});
+
+test('filter preserves the unresolved total and keyboard reporting works at 320px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 620 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Start seeded drill' }).click();
+  const unresolved = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Unresolved services' }) });
+  await expect(unresolved.getByRole('heading')).toHaveText('Unresolved services 2');
+  const filter = page.getByRole('searchbox', { name: 'Filter services' });
+  await filter.fill('no such service');
+  await expect(unresolved.getByRole('heading')).toHaveText('Unresolved services 2');
+  await expect(unresolved).toContainText('Showing 0 of 2 unresolved services');
+  await expect(unresolved).toContainText('No unresolved services match this filter.');
+  const clear = unresolved.getByRole('button', { name: 'Clear filter' });
+  await clear.focus();
+  await page.keyboard.press('Enter');
+  await expect(filter).toBeFocused();
+  await expect(unresolved.getByRole('listitem')).toHaveCount(2);
+
+  const toggle = page.getByRole('button', { name: 'Report outage', exact: true });
+  await toggle.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Report an outage' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('select[name=parent]')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByLabel('Incident title')).toBeFocused();
+  await page.keyboard.type('Fictional mobile report');
+  await page.keyboard.press('Tab');
+  await expect(page.getByLabel('Service', { exact: true })).toBeFocused();
+  await page.keyboard.type('Lab phones');
+  await page.keyboard.press('Tab');
+  await expect(page.getByLabel('Category')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('select[name=place]')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByLabel('Observed impact')).toBeFocused();
+  await page.keyboard.type('Fictional internal extension is unavailable.');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Submit report' })).toBeFocused();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.keyboard.press('Enter');
+  await expect(unresolved.getByRole('link', { name: 'Lab phones', exact: true })).toBeVisible();
+  await expect(toggle).toBeFocused();
 });

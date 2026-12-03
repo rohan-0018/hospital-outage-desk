@@ -100,3 +100,21 @@
 - `DRILL_TEST_PORT=4183 PLAYWRIGHT_BROWSERS_PATH=/tmp/hospital-browsers npm run test:e2e -- --output /tmp/hospital-qa-demo` — The first attempt overlapped with the Supabase run and hit Vite's project lock. Reran the same command after the other server stopped. All four tests passed, including the dropped-response check.
 - `DOCKER_HOST=unix:///tmp/hospital-podman-qa.sock npx supabase stop` — Stopped the local test stack with its data backed up.
 - Manual verification — Inspected the Playwright trace to diagnose the initial failure. The workflow, reconnect, and chat checks were automated. The separate timed handoff baseline remains pending.
+
+### Review recovery accuracy and mobile reporting
+
+| Field | Record |
+| --- | --- |
+| Stage | Prototype verification — acceptance review |
+| Task | Reviewed recovery and role transitions, drill isolation, refresh and submission behavior, chat, and mobile keyboard reporting. |
+| Codex capability | Source review, TypeScript edits, database tests, and Chromium regression tests. |
+| Actual model | not recorded |
+| Actual reasoning effort | not recorded |
+| Decision | A confirmed high-severity finding was that chat could keep asserting a passing ward check after the dashboard received a reopening. The answer now clears when authorized pair revisions or visibility change. The unresolved heading retains the unfiltered total and reports how many rows match. The report focuses its heading on open and returns focus to its trigger on completion or close. |
+| Verification | In the demo browser suite, all five tests passed. The reconnect regression starts with a passing chat answer, reopens the outage from the other browser, confirms the old answer is withdrawn, and checks that a fresh answer links to the reopening. At 320 CSS pixels the keyboard-only report reached all inputs and submitted without horizontal overflow. |
+| Commit or artifact | `Prevent stale recovery claims and improve report navigation` |
+
+- `npm test` passed four local tests and skipped the Supabase-only test. `DRILL_TEST_BACKEND=supabase npm test` passed all five, including the competing write and duplicate verification requests.
+- `DRILL_TEST_PORT=4184 PLAYWRIGHT_BROWSERS_PATH=/tmp/hospital-browsers npm run test:e2e` passed all five browser cases.
+- `DRILL_TEST_PORT=4185 DRILL_TEST_BACKEND=supabase PLAYWRIGHT_BROWSERS_PATH=/tmp/hospital-browsers npm run test:e2e` passed four cases and skipped the demo-only injected transport fault. The isolation and reconnect checks passed on both backends.
+- `npm ci --offline --cache /tmp/hospital-npm` and `npm run build` passed in a fresh temporary source tree with the review changes. The timed handoff baseline and a physical-device or screen-reader session were not run.
