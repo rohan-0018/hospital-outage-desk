@@ -218,13 +218,26 @@ The original `v0.1.0` tag and archive checks are preserved below. The public rep
 - Extracted the tagged archive into a fresh directory, installed from the lockfile, and ran `npm run demo -- --port 4190 --strictPort`. The local URL `http://127.0.0.1:4190/` returned HTTP success. `DRILL_TEST_URL=http://127.0.0.1:4190 PLAYWRIGHT_BROWSERS_PATH=/tmp/hospital-browsers npm run test:e2e -- --grep 'two browsers'` passed from the extracted source. The browser test checked drill isolation, two-window recovery, reconnection, and the unresolved lift in chat.
 - Scanned all 26 archive files. The archive excludes local environment files, Git metadata, installed dependencies, and generated drill data. The source archive SHA-256 is `04c8dbd8dfaa0c59bfa3ea4c493a8c53c33584744a71467fd3935a628810298d`.
 
+### Verify the public release
+
+| Field | Record |
+| --- | --- |
+| Stage | Ship |
+| Task | Published `v0.1.1` with the Docker-free launch instructions and exercised the judge path from a fresh clone of the public tag. |
+| Codex capability | Git, GitHub CLI, local demo launch, and Playwright browser automation. |
+| Actual model | not recorded |
+| Actual reasoning effort | not recorded |
+| Decision | Kept the original `v0.1.0` tag and used a new annotated tag for the public release. |
+| Verification | The clean checkout resolved to `bde6c48`. On Node.js 22.23.1, `npm ci` succeeded and `npm run demo -- --port 4198 --strictPort` served the app. The Chromium suite against that server passed four tests and skipped the dropped-response injection reserved for the self-launched suite. **Start seeded drill** opened both seeded outages as coordinator. After Lab staff verified the network, the pharmacy lift remained unresolved and chat opened its record and latest repair update. |
+| Commit or artifact | [GitHub release v0.1.1](https://github.com/rohan-0018/hospital-outage-desk/releases/tag/v0.1.1) · [Browser test](../tests/recovery.spec.ts) |
+
 ### Public history audit
 
 On 2026-12-04, Codex used Git, GitHub CLI, and source inspection to audit the 13 existing commits and publish the original history through `77340cd`. Model and reasoning effort were not recorded. GitHub authenticated as the repository owner. Review of the seed SQL, scripts, tests, and discovery notes found fictional operational data. A scan of all 67 unique tracked blobs found no common credential patterns. Tracked environment settings are placeholders. Local environment configuration, dependencies, generated data, and test output are ignored. Original Git author metadata is preserved.
 
 ## Automate
 
-[Build and test workflow](../.github/workflows/ci.yml) is configured for push and pull request events. The [first hosted push run](https://github.com/rohan-0018/hospital-outage-desk/actions/runs/47352062736) passed on `77340cd`, including the production build, workflow tests, Chromium installation, and browser suite.
+[Build and test workflow](../.github/workflows/ci.yml) is configured for push and pull request events. The [first hosted push run](https://github.com/rohan-0018/hospital-outage-desk/actions/runs/47352062736) passed on `77340cd`, including the production build, workflow tests, Chromium installation, and browser suite. The [release-tag run](https://github.com/rohan-0018/hospital-outage-desk/actions/runs/47352457154) also passed all workflow steps on `v0.1.1` (`bde6c48`).
 
 | Field | Record |
 | --- | --- |
@@ -246,7 +259,7 @@ On 2026-12-04, Codex used Git, GitHub CLI, and source inspection to audit the 13
 | Repository instructions | [AGENTS.md](../AGENTS.md) describes actual build, demo, test, and evidence conventions. |
 | Tests | [Vitest workflow tests](../tests/workflow.test.ts) and [Playwright browser tests](../tests/recovery.spec.ts) are in the repository. Local Supabase test results are recorded in Test and Ship. Hosted CI passed on `77340cd`. |
 | Understand | Discovery guide and scoring key exist. Participant interviews, timed manual baseline, and timed prototype comparison are pending. |
-| Plan | The scope and acceptance criteria exist. The release demonstrates the later Lab and Pharmacy acceptance scenario. The separate baseline checkpoint in the original plan remains a manual exercise. |
+| Plan | The scope and acceptance criteria exist. The release demonstrates the later Lab and Pharmacy acceptance scenario. The original Alder, Birch, and Cedar handoff checkpoint remains a manual exercise. The later Lab and Pharmacy seed uses two service-location pairs, and the browser suite exercises the passing and failed checks with separate location identities. |
 | Build | The runnable source, migrations, fixture, and role-based UI are in Git. |
 | Test | Automated workflow and browser evidence is recorded above. Human drill measurements are pending. |
 | Review | Source and Chromium keyboard checks are recorded. Physical-device and screen-reader checks are pending. |
@@ -254,7 +267,7 @@ On 2026-12-04, Codex used Git, GitHub CLI, and source inspection to audit the 13
 | Ship | The repository is public and the release uses the local Docker-free demo. A hosted app remains pending. |
 | Automate | The hosted build and test workflow passed on the initial public push. |
 | Actual settings | Model and reasoning effort were unavailable in the recorded sessions and are marked “not recorded.” |
-| Runnable release | Local `v0.1.0` source archive matches the tag. Application code, migrations, lockfile, and launch commands still match. The extracted archive was tested in Ship. See Ship for the release and verification details. |
+| Runnable release | Public `v0.1.1` was verified from a clean checkout. The original `v0.1.0` archive verification is preserved in Ship. |
 
 ### Local CI-equivalent run
 
