@@ -12,9 +12,9 @@ This solo Build with Codex prototype gives **Briar Lantern Hospital**, a fiction
 
 ## Challenge release
 
-**Tag:** `v0.1.0`. The source release runs locally with the quick start below. From an existing Git checkout, use `git switch --detach v0.1.0`. From the source archive, extract it and run the commands in the extracted project directory.
+The Docker-free source release is tagged `v0.1.1`. From a Git clone, run `git switch --detach v0.1.1` and follow the quick start. From the release page, download and extract the source archive, then run the same commands in the extracted directory.
 
-GitHub publication is pending GitHub CLI authentication and creation of the public remote. A hosted URL is pending an authorized hosting target. See the [Ship evidence](docs/evidence.md#ship) for the tested local launch URL and verification results.
+[GitHub release](https://github.com/rohan-0018/hospital-outage-desk/releases/tag/v0.1.1) · [Evidence pack](docs/evidence.md)
 
 ## Quick start and demo access
 
@@ -25,7 +25,7 @@ npm ci
 npm run demo
 ```
 
-Open the local URL printed by Vite, usually `http://127.0.0.1:5173`. Choose **Start seeded drill** to open the lab network and pharmacy lift incident as the coordinator. Choose **Start a drill** to begin with an empty desk. The demo runs locally without Docker, a Supabase account, or a paid AI key. A hosted release URL is pending.
+Open the local URL printed by Vite, usually `http://127.0.0.1:5173`. Choose **Start seeded drill** to open the lab network and pharmacy lift incident as the coordinator. Choose **Start a drill** to begin with an empty desk. The demo runs locally without Docker, a Supabase account, or a paid AI key.
 
 Use **Invite drill staff** to generate a responder or location-specific staff link. Open it in a separate browser profile or private window and select **Accept invitation**. Use a fresh private session for each role if your browser shares storage across private windows. Links expire after 15 minutes and can be used once. Drills expire after 24 hours.
 

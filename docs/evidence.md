@@ -52,7 +52,7 @@ Commit `3bbb39a`.
 
 - `DOCKER_HOST=unix:///tmp/hospital-continue-podman.sock npm run setup:local` started local Supabase. `DRILL_TEST_BACKEND=supabase npm test` passed all five workflow tests. `DRILL_TEST_BACKEND=supabase DRILL_TEST_PORT=4192 PLAYWRIGHT_BROWSERS_PATH=/tmp/hospital-browsers npm run test:e2e` passed four browser tests, including the updated dual-location acceptance case. The demo-only transport fault test was skipped on Supabase.
 
-The functional check uses scripted fictional roles. Interview responses and participant timing remain pending. Public release and GitHub Actions verification remain pending because the CLI has no authenticated GitHub session and the repository has no remote.
+The functional check uses scripted fictional roles. Interview responses and participant timing remain pending. The publication checks are recorded under Ship and Automate.
 
 ## Plan
 
@@ -196,7 +196,7 @@ First-time reader documentation and clean-checkout verification.
 
 ## Ship
 
-Local source release prepared as `v0.1.0`. GitHub publication remains pending: GitHub CLI required login and this checkout had no remote. No matching owned or editable Sites project was available, and the only configured Supabase endpoint was local. Public release and hosted demo URLs are pending.
+The original `v0.1.0` tag and archive checks are preserved below. The public repository is [rohan-0018/hospital-outage-desk](https://github.com/rohan-0018/hospital-outage-desk). The release uses the Docker-free local demo. The [GitHub source release](https://github.com/rohan-0018/hospital-outage-desk/releases/tag/v0.1.1) uses the [quick start](../README.md#quick-start-and-demo-access). A hosted app remains pending.
 
 | Field | Record |
 | --- | --- |
@@ -218,9 +218,13 @@ Local source release prepared as `v0.1.0`. GitHub publication remains pending: G
 - Extracted the tagged archive into a fresh directory, installed from the lockfile, and ran `npm run demo -- --port 4190 --strictPort`. The local URL `http://127.0.0.1:4190/` returned HTTP success. `DRILL_TEST_URL=http://127.0.0.1:4190 PLAYWRIGHT_BROWSERS_PATH=/tmp/hospital-browsers npm run test:e2e -- --grep 'two browsers'` passed from the extracted source. The browser test checked drill isolation, two-window recovery, reconnection, and the unresolved lift in chat.
 - Scanned all 26 archive files. The archive excludes local environment files, Git metadata, installed dependencies, and generated drill data. The source archive SHA-256 is `04c8dbd8dfaa0c59bfa3ea4c493a8c53c33584744a71467fd3935a628810298d`.
 
+### Public history audit
+
+On 2026-12-04, Codex used Git, GitHub CLI, and source inspection to audit the 13 existing commits and publish the original history through `77340cd`. Model and reasoning effort were not recorded. GitHub authenticated as the repository owner. Review of the seed SQL, scripts, tests, and discovery notes found fictional operational data. A scan of all 67 unique tracked blobs found no common credential patterns. Tracked environment settings are placeholders. Local environment configuration, dependencies, generated data, and test output are ignored. Original Git author metadata is preserved.
+
 ## Automate
 
-[Build and test workflow](../.github/workflows/ci.yml) is configured for push and pull request events. A GitHub-hosted run and its URL are pending. The GitHub CLI required login and this checkout has no remote.
+[Build and test workflow](../.github/workflows/ci.yml) is configured for push and pull request events. The [first hosted push run](https://github.com/rohan-0018/hospital-outage-desk/actions/runs/47352062736) passed on `77340cd`, including the production build, workflow tests, Chromium installation, and browser suite.
 
 | Field | Record |
 | --- | --- |
@@ -237,17 +241,24 @@ Local source release prepared as `v0.1.0`. GitHub publication remains pending: G
 
 | Requirement | Evidence and status |
 | --- | --- |
-| Public GitHub repository | Pending GitHub authentication and public remote creation. A repository URL is unavailable. |
+| Public GitHub repository | The original commit history and `v0.1.0` tag are public. [GitHub repository](https://github.com/rohan-0018/hospital-outage-desk) |
 | Authentic commit history | The local history contains the recorded setup, planning, implementation, test, review, documentation, and release commits. `git fsck --strict --no-dangling` passed. |
 | Repository instructions | [AGENTS.md](../AGENTS.md) describes actual build, demo, test, and evidence conventions. |
-| Tests | [Vitest workflow tests](../tests/workflow.test.ts) and [Playwright browser tests](../tests/recovery.spec.ts) are in the repository. Local Supabase test results are recorded in Test and Ship. Hosted CI verification is pending. |
-| All eight stages | This evidence log retains artifacts and observations for Understand, Plan, Build, Test, Review, Document, Ship, and Automate, including pending work. Interviews and the timed handoff baseline remain pending. |
+| Tests | [Vitest workflow tests](../tests/workflow.test.ts) and [Playwright browser tests](../tests/recovery.spec.ts) are in the repository. Local Supabase test results are recorded in Test and Ship. Hosted CI passed on `77340cd`. |
+| Understand | Discovery guide and scoring key exist. Participant interviews, timed manual baseline, and timed prototype comparison are pending. |
+| Plan | The scope and acceptance criteria exist. The release demonstrates the later Lab and Pharmacy acceptance scenario. The separate baseline checkpoint in the original plan remains a manual exercise. |
+| Build | The runnable source, migrations, fixture, and role-based UI are in Git. |
+| Test | Automated workflow and browser evidence is recorded above. Human drill measurements are pending. |
+| Review | Source and Chromium keyboard checks are recorded. Physical-device and screen-reader checks are pending. |
+| Document | The README includes launch instructions and a scripted walkthrough. Human walkthrough timing is pending. |
+| Ship | The repository is public and the release uses the local Docker-free demo. A hosted app remains pending. |
+| Automate | The hosted build and test workflow passed on the initial public push. |
 | Actual settings | Model and reasoning effort were unavailable in the recorded sessions and are marked “not recorded.” |
-| Runnable release | Local `v0.1.0` source archive matches the tag. Application code, migrations, lockfile, and launch commands still match. The extracted archive was tested in Ship. Hosted demo and GitHub release URLs remain pending. |
+| Runnable release | Local `v0.1.0` source archive matches the tag. Application code, migrations, lockfile, and launch commands still match. The extracted archive was tested in Ship. See Ship for the release and verification details. |
 
 ### Local CI-equivalent run
 
 - In a clean checkout, `CI=true npm ci` succeeded using the local npm cache and `CI=true npm run build` passed.
 - `CI=true npm test` passed four tests and skipped the opt-in live Supabase test.
 - With Chromium already available on this machine, `CI=true npx playwright install chromium` and `CI=true npm run test:e2e` completed. All five browser cases passed, including the lab passing its check while the pharmacy lift stayed unresolved and the second browser caught up after reconnect.
-- The runner's Ubuntu dependency installation and GitHub execution remain pending. No successful GitHub Actions URL is available to cite.
+- The hosted push run above also passed the runner’s Ubuntu dependency installation.
