@@ -111,6 +111,26 @@ Automated workflow, browser, and local Supabase checks ran. The manual handoff b
 
 [Workflow tests](../tests/workflow.test.ts) · [Browser tests](../tests/recovery.spec.ts) · Commits `693b19a`, `cc1177e`
 
+### Verify Shift handoff
+
+| Field | Record |
+| --- | --- |
+| Date | 2026-12-09 |
+| Stage | Test |
+| Task | Build and verify the coordinator’s Shift handoff queue. |
+| Codex capability | Git worktree isolation, React and TypeScript implementation, Vitest, and Playwright Chromium browser automation. |
+| Actual model | not recorded |
+| Actual reasoning effort | not recorded |
+| Decision | Reuse the authorized drill snapshot and its service and history links. Put unassigned rows first. Use a local date-time cutoff, initialized to one hour before opening the view, to mark recent updates while keeping older unresolved rows visible. |
+| Commit or artifact | `Add coordinator shift handoff` on `feature/shift-handoff` · [Browser regression](../tests/recovery.spec.ts) |
+
+- Baseline at `a03939b` on Node.js 22.23.1. `npm ci --offline` and `npm run build` passed. `npm test` passed four cases with the opt-in Supabase case skipped. `PLAYWRIGHT_BROWSERS_PATH=/tmp/handoff-chromium npx playwright install chromium` succeeded using the cached binaries in a writable directory. `PLAYWRIGHT_BROWSERS_PATH=/tmp/handoff-chromium DRILL_TEST_PORT=4197 npm run test:e2e` passed all five baseline Chromium cases.
+- With Shift handoff implemented, `npm run build` passed and `npm test` passed four cases with the opt-in Supabase case skipped.
+
+- The first Chromium run passed all five existing cases. The new case failed on a row locator scoped to the queue twice. After correcting the locator, `PLAYWRIGHT_BROWSERS_PATH=/tmp/handoff-chromium DRILL_TEST_PORT=4197 npm run test:e2e` passed all six cases in 24.0 seconds.
+- The browser brought Lab network and Pharmacy lift to repair-ready and verified the network in the Lab session. The coordinator queue updated without a reload. Pharmacy lift stayed open, named Pharmacy staff for the next check, and retained the assigned responder. Its timestamp opened the responder’s repair-ready history entry, and its service link opened the record. An older unassigned Alder Ward phones outage stayed first in the queue with “No change since” while the lift showed “Changed since.” The queue fit a 320 CSS pixel viewport without horizontal overflow.
+- Live Supabase verification and the separate timed human handoff baseline remain pending.
+
 ### Verify the live local Supabase stack
 
 | Field | Record |

@@ -59,3 +59,19 @@ button:disabled { opacity: .5; cursor: default; }
 .filter-summary { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; padding: 0 1.25rem .75rem; }
 .filter-summary p { margin: 0; }
 button[aria-disabled="true"] { opacity: .5; cursor: default; }
+
+.desk-views { justify-content: flex-start; }
+.desk-views button[aria-pressed="true"] { background: #103441; border-color: #103441; color: #fff; }
+.handoff-controls { display: flex; align-items: end; flex-wrap: wrap; gap: .75rem 1.25rem; padding: 0 1.25rem 1rem; }
+.handoff-controls label { width: min(100%, 19rem); }
+.handoff-controls p { margin: 0; color: #496371; }
+.handoff .pair-list li { grid-template-columns: 1.1fr 1fr 1.2fr 1.5fr; gap: .85rem; }
+.handoff-label { display: block; font-size: .875rem; color: #496371; margin-bottom: .25rem; }
+.handoff .badge { margin-top: .25rem; }
+.handoff-note { white-space: pre-wrap; }
+@media (max-width: 780px) {
+  .handoff .pair-list li { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 500px) {
+  .handoff .pair-list li { grid-template-columns: 1fr; }
+}

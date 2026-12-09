@@ -5,6 +5,7 @@ import {
   type Pair, type Snapshot,
 } from './data';
 import { Chat } from './chat';
+import { ShiftHandoff } from './handoff';
 import './style.css';
 
 const initialUrl = new URL(location.href);
@@ -22,6 +23,7 @@ function App() {
   const [message, setMessage] = useState('');
   const [pending, setPending] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const [handoff, setHandoff] = useState(false);
   const [filter, setFilter] = useState('');
   const [selected, setSelected] = useState(location.hash.slice(1).split('/')[0]);
   const refreshRef = useRef<() => void>(() => {});
@@ -35,6 +37,7 @@ function App() {
     setLastSync('');
     setSelected('');
     setReporting(false);
+    setHandoff(false);
     setFilter('');
     setDrill(id);
     sessionStorage.setItem('desk-drill', id);
@@ -160,6 +163,7 @@ function App() {
 
   const pair = snapshot?.pairs.find(item => item.id === selected);
   const role = snapshot?.member.role;
+  const showHandoff = handoff && role === 'coordinator';
   useEffect(() => {
     const target = () => {
       const anchor = location.hash.slice(1);
@@ -200,7 +204,7 @@ function App() {
         </div>
       </section> : <>
         <div className="page-head">
-          <div><h1>{role === 'coordinator' ? 'Coordinator dashboard' : role === 'ward' ? 'Ward verification' : role === 'responder' ? 'Repair assignments' : 'Outage handoff'}</h1>
+          <div><h1>{showHandoff ? 'Shift handoff' : role === 'coordinator' ? 'Coordinator dashboard' : role === 'ward' ? 'Ward verification' : role === 'responder' ? 'Repair assignments' : 'Outage handoff'}</h1>
             {lastSync && <p>Last confirmed sync <time dateTime={lastSync}>{formatTime(lastSync)}</time></p>}
           </div>
           <div className="button-row">
@@ -212,24 +216,30 @@ function App() {
             <button disabled={pending} onClick={() => start()}>Start a new drill</button>
           </div>
         </div>
+        {role === 'coordinator' && <nav className="button-row desk-views" aria-label="Coordinator views">
+          <button aria-pressed={!showHandoff} onClick={() => setHandoff(false)}>Dashboard</button>
+          <button aria-pressed={showHandoff} onClick={() => setHandoff(true)}>Shift handoff</button>
+        </nav>}
         <div role="status" className={!reporting && message ? 'notice' : undefined}>{!reporting && message}</div>
         {snapshot && <>
           {reporting && <Report key={"report-" + drill} snapshot={snapshot} submit={submit} disabled={!live || pending} pending={pending} message={message} done={closeReport} />}
           {pair && <Detail key={pair.id} pair={pair} snapshot={snapshot} submit={submit} disabled={!live || pending} />}
           {selected && !pair && <p role="status">This record is unavailable to this viewer.</p>}
-          <label className="filter">Filter services<input ref={filterInput} type="search" value={filter} onChange={event => setFilter(event.target.value)}
-            placeholder="Service, location, status, or owner" /></label>
-          <section className="panel list"><h2>Unresolved services <span>{openTotal}</span></h2>
-            {filtering && <div className="filter-summary"><p>Showing {open.length} of {openTotal} unresolved services</p>
-              <button onClick={() => { setFilter(''); filterInput.current?.focus(); }}>Clear filter</button></div>}
-            <PairList pairs={open} snapshot={snapshot} empty={filtering && openTotal
-              ? 'No unresolved services match this filter.' : 'No unresolved services in your view.'} />
-          </section>
-          <section className="panel list"><h2>Verified recovery <span>{verified.length}</span></h2>
-            <PairList pairs={verified} snapshot={snapshot} empty="No verified recoveries in your view." />
-          </section>
-          <Chat key={"chat-" + drill} drill={drill} live={live} current={snapshot} />
-          {role === 'coordinator' && <Invite key={"invite-" + drill} drill={drill} disabled={!live || pending} />}
+          {showHandoff ? <ShiftHandoff snapshot={snapshot} /> : <>
+            <label className="filter">Filter services<input ref={filterInput} type="search" value={filter} onChange={event => setFilter(event.target.value)}
+              placeholder="Service, location, status, or owner" /></label>
+            <section className="panel list"><h2>Unresolved services <span>{openTotal}</span></h2>
+              {filtering && <div className="filter-summary"><p>Showing {open.length} of {openTotal} unresolved services</p>
+                <button onClick={() => { setFilter(''); filterInput.current?.focus(); }}>Clear filter</button></div>}
+              <PairList pairs={open} snapshot={snapshot} empty={filtering && openTotal
+                ? 'No unresolved services match this filter.' : 'No unresolved services in your view.'} />
+            </section>
+            <section className="panel list"><h2>Verified recovery <span>{verified.length}</span></h2>
+              <PairList pairs={verified} snapshot={snapshot} empty="No verified recoveries in your view." />
+            </section>
+            <Chat key={"chat-" + drill} drill={drill} live={live} current={snapshot} />
+            {role === 'coordinator' && <Invite key={"invite-" + drill} drill={drill} disabled={!live || pending} />}
+          </>}
         </>}
       </>}
       {!drill && message && <p className="notice" role="status">{message}</p>}

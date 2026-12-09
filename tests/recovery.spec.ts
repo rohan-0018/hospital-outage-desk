@@ -11,6 +11,22 @@ async function invite(desk: Page, staff: Page, role: 'responder' | 'ward', place
   await expect(staff.getByText('Connected', { exact: true })).toBeVisible();
 }
 
+async function ready(desk: Page, staff: Page, service: string) {
+  const detail = desk.getByRole('region', { name: 'Incident detail' });
+  await desk.getByRole('link', { name: service, exact: true }).click();
+  await expect(detail.getByRole('heading', { name: service + ' ·', exact: false })).toBeVisible();
+  await detail.getByLabel('Update note').fill('Assigned for this drill.');
+  await detail.getByRole('button', { name: 'Assign responder' }).click();
+  await staff.getByRole('link', { name: service, exact: true }).click();
+  await expect(staff.getByRole('region', { name: 'Incident detail' }).getByRole('heading', { name: service + ' ·', exact: false })).toBeVisible();
+  await staff.getByLabel('Update note').fill('Started work.');
+  await staff.getByRole('button', { name: 'Acknowledge assignment' }).click();
+  await expect(staff.getByRole('button', { name: 'Mark repair ready' })).toBeEnabled();
+  await staff.getByLabel('Update note').fill('Repair ready for local check.');
+  await staff.getByRole('button', { name: 'Mark repair ready' }).click();
+  await expect(detail).toContainText('Awaiting ward verification');
+}
+
 test('reports, assigns, repairs and verifies through a second browser', async ({ page: desk, browser }) => {
   let refreshes = 0;
   desk.on('websocket', socket => {
@@ -81,22 +97,8 @@ test('two browsers keep the lift unresolved after lab recovery and catch up afte
   await invite(desk, staff, 'responder');
   await expect(detail.getByLabel('Responder').locator('option')).toHaveCount(1);
 
-  async function ready(service: string) {
-    await desk.getByRole('link', { name: service, exact: true }).click();
-    await expect(detail.getByRole('heading', { name: service + ' ·', exact: false })).toBeVisible();
-    await detail.getByLabel('Update note').fill('Assigned for this drill.');
-    await detail.getByRole('button', { name: 'Assign responder' }).click();
-    await staff.getByRole('link', { name: service, exact: true }).click();
-    await expect(staff.getByRole('region', { name: 'Incident detail' }).getByRole('heading', { name: service + ' ·', exact: false })).toBeVisible();
-    await staff.getByLabel('Update note').fill('Started work.');
-    await staff.getByRole('button', { name: 'Acknowledge assignment' }).click();
-    await expect(staff.getByRole('button', { name: 'Mark repair ready' })).toBeEnabled();
-    await staff.getByLabel('Update note').fill('Repair ready for local check.');
-    await staff.getByRole('button', { name: 'Mark repair ready' }).click();
-    await expect(detail).toContainText('Awaiting ward verification');
-  }
-  await ready('Lab network');
-  await ready('Pharmacy lift');
+  await ready(desk, staff, 'Lab network');
+  await ready(desk, staff, 'Pharmacy lift');
 
   async function ask(page: Page, question: string) {
     await page.getByLabel('Question').fill(question);
@@ -293,4 +295,79 @@ test('filter preserves the unresolved total and keyboard reporting works at 320p
   await page.keyboard.press('Enter');
   await expect(unresolved.getByRole('link', { name: 'Lab phones', exact: true })).toBeVisible();
   await expect(toggle).toBeFocused();
+});
+
+test('Shift handoff keeps older outages and identifies the next actor after partial recovery', async ({ page: desk, browser }) => {
+  await desk.goto('/');
+  await desk.getByRole('button', { name: 'Start seeded drill' }).click();
+  await expect(desk.getByText('Connected', { exact: true })).toBeVisible();
+
+  await desk.getByRole('button', { name: 'Report outage' }).click();
+  await desk.getByLabel('Incident title').fill('Earlier equipment outage');
+  await desk.getByLabel('Service', { exact: true }).fill('Bedside phones');
+  await desk.getByLabel('Category').selectOption('Phones');
+  await desk.locator('select[name=place]').selectOption('Alder Ward');
+  await desk.getByLabel('Observed impact').fill('Ward phones are still offline.');
+  await desk.getByRole('button', { name: 'Submit report' }).click();
+  const older = desk.getByRole('listitem').filter({ has: desk.getByRole('link', { name: 'Bedside phones', exact: true }) });
+  await expect(older).toBeVisible();
+  const cutoff = await older.locator('time').evaluate(time => {
+    const afterReport = new Date(new Date(time.dateTime).getTime() + 1000);
+    return new Date(afterReport.getTime() - afterReport.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
+  });
+
+  const responderContext = await browser.newContext();
+  const wardContext = await browser.newContext();
+  try {
+    const responder = await responderContext.newPage();
+    await invite(desk, responder, 'responder');
+    await ready(desk, responder, 'Lab network');
+    await ready(desk, responder, 'Pharmacy lift');
+    const ward = await wardContext.newPage();
+    await invite(desk, ward, 'ward', 'Lab');
+    await expect(ward.getByRole('button', { name: 'Shift handoff' })).toHaveCount(0);
+
+    await desk.getByRole('link', { name: 'Close detail' }).click();
+    await desk.getByRole('button', { name: 'Shift handoff' }).click();
+    await expect(desk.getByRole('heading', { name: 'Shift handoff' })).toBeVisible();
+    await desk.getByLabel('Changed since').fill(cutoff);
+    const queue = desk.getByRole('region', { name: 'Unresolved services' });
+    const rows = queue.getByRole('listitem');
+    const row = (name: string) => rows.filter({ has: desk.getByRole('link', { name, exact: true }) });
+    const lab = row('Lab network');
+    const lift = row('Pharmacy lift');
+    const phones = row('Bedside phones');
+    await expect(rows).toHaveCount(3);
+    await expect(lab).toContainText('Needed from Lab staff');
+    await expect(lift).toContainText('Awaiting ward verification');
+
+    await ward.getByRole('link', { name: 'Lab network', exact: true }).click();
+    await ward.getByLabel('Local check or reason').fill('The local terminal reaches the lab schedule.');
+    await ward.getByRole('button', { name: 'Confirm local recovery' }).click();
+    await expect(rows).toHaveCount(2);
+    await expect(lab).toHaveCount(0);
+    await expect(lift.getByText(/^Responder [0-9a-f]{8}$/, { exact: true })).toBeVisible();
+    await expect(lift).toContainText('Check local recovery');
+    await expect(lift).toContainText('Needed from Pharmacy staff');
+    await expect(lift.getByText('Changed since', { exact: true })).toBeVisible();
+    await expect(rows.first()).toContainText('Bedside phones');
+    await expect(phones).toContainText('Unassigned');
+    await expect(phones).toContainText('Needed from Coordinator');
+    await expect(phones).toContainText('No change since');
+
+    await desk.setViewportSize({ width: 320, height: 740 });
+    await expect(lift.getByText('Check local recovery')).toBeVisible();
+    expect(await desk.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    const time = lift.locator('time');
+    const recordedAt = await time.getAttribute('datetime');
+    await time.click();
+    const focusedUpdate = desk.locator('.timeline li:focus');
+    await expect(focusedUpdate).toContainText('Repair ready for local check.');
+    await expect(focusedUpdate.locator('time')).toHaveAttribute('datetime', recordedAt!);
+    await lift.getByRole('link', { name: 'Pharmacy lift' }).click();
+    await expect(desk.getByRole('region', { name: 'Incident detail' }).getByRole('heading')).toContainText(['Pharmacy lift · Pharmacy', 'Service history']);
+  } finally {
+    await responderContext.close();
+    await wardContext.close();
+  }
 });
