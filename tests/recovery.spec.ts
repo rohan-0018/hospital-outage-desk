@@ -118,6 +118,9 @@ test('two browsers keep the lift unresolved after lab recovery and catch up afte
   await invite(desk, ward, 'ward', 'Lab');
   await ask(ward, 'Who owns the pharmacy lift repair?');
   await expect(ward.locator('.answer')).toContainText('The owner is unknown');
+  await ask(ward, 'Who needs to act next on the pharmacy lift, and why?');
+  await expect(ward.locator('.answer')).toContainText('I found no matching service record in your view.');
+  await expect(ward.locator('.answer').getByRole('link')).toHaveCount(0);
   await expect(ward.getByRole('link', { name: 'Pharmacy lift', exact: true })).toHaveCount(0);
   // The second browser also opens an authorized coordinator screen. Its separate ward
   // tab retains the location restriction, so the test never grants ward access to the lift.
@@ -156,6 +159,19 @@ test('two browsers keep the lift unresolved after lab recovery and catch up afte
     await expect(liftAnswer.locator('time')).toHaveAttribute('datetime', (await liftRow.locator('time').getAttribute('datetime'))!);
   }
 
+  await ask(desk, 'Which wards still need to verify repairs?');
+  const deskAnswer = desk.locator('.answer');
+  await expect(deskAnswer.getByRole('link', { name: 'Pharmacy lift · Pharmacy' })).toBeVisible();
+  await expect(deskAnswer.getByRole('link', { name: 'Lab network · Lab' })).toHaveCount(0);
+  await ask(desk, 'Who needs to act next on the pharmacy lift, and why?');
+  await expect(deskAnswer).toContainText('Pharmacy staff · Check local recovery');
+  await expect(deskAnswer).toContainText('Repair is ready and the affected location still needs to verify recovery.');
+  await ask(desk, 'Show the evidence behind that answer.');
+  await expect(deskAnswer).toContainText('These records and recorded updates support the previous answer.');
+  await deskAnswer.getByRole('link', { name: 'Source update' }).click();
+  await expect(detail.getByRole('heading', { name: 'Pharmacy lift · Pharmacy' })).toBeVisible();
+  await expect(desk.locator('.timeline li:focus')).toContainText('Repair ready for local check.');
+
   const mirrorAnswerAfterLabCheck = mirror.locator('.answer');
   await mirrorAnswerAfterLabCheck.getByRole('link', { name: 'Pharmacy lift · Pharmacy', exact: true }).click();
   const mirrorDetail = mirror.getByRole('region', { name: 'Incident detail' });
@@ -182,6 +198,8 @@ test('two browsers keep the lift unresolved after lab recovery and catch up afte
   await expect(mirrorDetail.getByLabel('Update note')).toHaveValue(draft);
   await expect(mirrorDetail.getByRole('button', { name: 'Reopen outage' })).toBeDisabled();
   await expect(mirror.getByRole('button', { name: 'Ask', exact: true })).toBeDisabled();
+  await expect(mirror.locator('.answer')).toContainText('Stale answer');
+  await expect(mirror.getByText('Disconnected. Reconnect to read current incident records.')).toBeVisible();
   await desk.getByRole('link', { name: 'Lab network', exact: true }).click();
   await expect(detail.getByRole('heading', { name: 'Lab network · Lab' })).toBeVisible();
   const reopenNote = 'The fictional lab terminal dropped its connection again.';
@@ -426,4 +444,65 @@ test('Shift handoff keeps older outages and identifies the next actor after part
     await responderContext.close();
     await wardContext.close();
   }
+});
+
+test('chat clarifies an ambiguous lift and cites timestamped changes', async ({ page }) => {
+  const ask = async (question: string) => {
+    await page.getByLabel('Question').fill(question);
+    await page.getByRole('button', { name: 'Ask', exact: true }).click();
+  };
+  const response = page.locator('.answer');
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Start seeded drill' }).click();
+  await expect(page.getByRole('banner').getByText('Connected', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Report outage' }).click();
+  await page.getByLabel('Incident title').fill('Ward access interruption');
+  await page.getByLabel('Service', { exact: true }).fill('Lift');
+  await page.getByLabel('Category').selectOption('Lifts');
+  await page.locator('select[name=place]').selectOption('Alder Ward');
+  await page.getByLabel('Observed impact').fill('The ward lift stopped during the drill.');
+  await page.getByRole('button', { name: 'Submit report' }).click();
+  await expect(page.getByRole('link', { name: 'Lift', exact: true })).toBeVisible();
+
+  await ask('Who needs to act next on the lift?');
+  await expect(response).toContainText('Which service location or incident do you mean?');
+  await expect(response.getByRole('link', { name: 'Lift · Alder Ward' })).toBeVisible();
+  await expect(response.getByRole('link', { name: 'Pharmacy lift · Pharmacy' })).toBeVisible();
+  await ask('At Pharmacy');
+  await expect(response).toContainText('Coordinator · Assign responder');
+  await expect(response.getByRole('listitem')).toHaveCount(1);
+  await expect(response.getByRole('link', { name: 'Pharmacy lift · Pharmacy' })).toBeVisible();
+
+  await ask('Which open items have no assigned responder?');
+  await expect(response).toContainText('These unresolved services have no assigned responder.');
+  await expect(response.getByRole('listitem')).toHaveCount(3);
+  await ask('Which wards still need to verify repairs?');
+  await expect(response).toContainText('No matching repairs in your view are recorded as awaiting ward verification.');
+  await expect(response.getByRole('listitem')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Shift handoff' }).click();
+  await ask('What changed since 2000-01-01 00:00?');
+  await expect(response.getByRole('listitem')).toHaveCount(3);
+  await expect(response).toContainText('After');
+  await expect(response).toContainText('through');
+  await expect(response).toContainText(await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone));
+  const liftChange = response.getByRole('listitem').filter({ hasText: 'Lift · Alder Ward' });
+  const timestamp = await liftChange.locator('time').getAttribute('datetime');
+  await liftChange.getByRole('link', { name: 'Source update' }).click();
+  await expect(page.getByRole('region', { name: 'Incident detail' }).getByRole('heading', { name: 'Lift · Alder Ward' })).toBeVisible();
+  await expect(page.locator('.timeline li:focus')).toContainText('The ward lift stopped during the drill.');
+  await expect(page.locator('.timeline li:focus time')).toHaveAttribute('datetime', timestamp!);
+});
+
+test('chat reports a failed read separately from an empty answer', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Start a drill' }).click();
+  await expect(page.getByRole('banner').getByText('Connected', { exact: true })).toBeVisible();
+  await page.getByLabel('Question').fill('Which open items have no assigned responder?');
+  await page.getByRole('button', { name: 'Ask', exact: true }).click();
+  await expect(page.locator('.answer')).toContainText('No unresolved services in your view are unassigned.');
+  await page.route(/\/api\/demo$|\/rest\/v1\/rpc\/drill_snapshot$/, route => route.abort('failed'));
+  await page.getByRole('button', { name: 'Ask', exact: true }).evaluate(button => (button as HTMLButtonElement).click());
+  await expect(page.getByText('The current answer is unknown because I could not read the records.', { exact: false })).toBeVisible();
+  await expect(page.locator('.answer')).toHaveCount(0);
 });

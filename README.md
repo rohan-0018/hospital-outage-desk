@@ -63,9 +63,9 @@ For a hosted instance, apply the migrations, enable anonymous sign-ins, configur
 
 ## Chatbot behavior
 
-The assistant is read-only. Each question fetches the same authorized snapshot used by the dashboard. TypeScript rules answer questions about unresolved services, ownership, and local verification. Try **Who owns the pharmacy lift repair?** or **Which repairs are waiting for ward verification?**
+The assistant is read-only. Each question fetches the authorized snapshot used by the dashboard and uses the Shift handoff rules to identify the next action. Try **What changed since 2 pm?**, **Which open items have no assigned responder?**, or **Who needs to act next on the pharmacy lift, and why?**
 
-Answers cite the linked service and timestamped source update when available. The assistant flags missing or ambiguous evidence. It withdraws an answer if the authorized records change. The demo uses no model service or API key.
+A time without a date uses the drill’s start date in the browser’s timezone. The answer shows the interval after the cutoff through the server read time. Each result links to its service and, when available, its timestamped update. Ask **Show the evidence behind that answer** to see who recorded the cited updates. The assistant asks for a location when a service reference is ambiguous and withdraws answers when the visible records change. The demo uses no model service or API key.
 
 ## Tests
 

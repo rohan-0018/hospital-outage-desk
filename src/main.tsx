@@ -250,9 +250,9 @@ function App() {
             <section className="panel list"><h2>Verified recovery <span>{verified.length}</span></h2>
               <PairList pairs={verified} snapshot={snapshot} empty="No verified recoveries in your view." />
             </section>
-            <Chat key={"chat-" + drill} drill={drill} live={live} current={snapshot} />
-            {role === 'coordinator' && <Invite key={"invite-" + drill} drill={drill} disabled={!live || pending} />}
           </>}
+          <Chat key={"chat-" + drill} drill={drill} live={live} current={snapshot} />
+          {role === 'coordinator' && !showHandoff && <Invite key={"invite-" + drill} drill={drill} disabled={!live || pending} />}
         </>}
       </>}
       {!drill && message && <p className="notice" role="status">{message}</p>}

@@ -67,6 +67,7 @@ test('seeded pairs share an incident and reject duplicates and foreign drill ref
   const { id } = (await sql(coordinator, 'select start_seeded_drill() as id')).rows[0];
   const { id: otherDrill } = (await sql(other, 'select new_drill() as id')).rows[0];
   const { result } = (await sql(coordinator, 'select drill_snapshot($1) as result', [id])).rows[0];
+  expect(Date.parse(result.drill_started_at)).toBeLessThanOrEqual(Date.parse(result.read_at));
   expect(result.incidents).toHaveLength(1);
   expect(result.pairs.map(pair => [pair.service, pair.location])).toEqual([
     ['Lab network', 'Lab'], ['Pharmacy lift', 'Pharmacy'],
@@ -209,6 +210,7 @@ test.skipIf(process.env.DRILL_TEST_BACKEND !== 'supabase')('live Supabase accept
       change(ward.client, 5, 'pass', 'Local test succeeded'),
     ]);
     const state = await read();
+    expect(Date.parse(state.drill_started_at)).toBeLessThanOrEqual(Date.parse(state.read_at));
     expect(state.pairs.map(pair => [pair.location, pair.status])).toEqual([['Lab', 'Verified'], ['Pharmacy', 'Reported']]);
     expect(state.events.filter(event => event.pair_id === item && event.action === 'pass')).toHaveLength(1);
     await change(coordinator.client, 6, 'reopen', 'Lost local connectivity again');

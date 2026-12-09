@@ -1,17 +1,6 @@
 import { useState } from 'react';
+import { isOpen, nextStep, timestampValue } from './handoff-logic';
 import { formatTime, latest, ownerName, type Pair, type Snapshot } from './data';
-
-function nextStep(pair: Pair, responder: string) {
-  switch (pair.status) {
-    case 'Awaiting ward verification':
-      return { action: 'Check local recovery', actor: pair.location + ' staff' };
-    case 'Assigned':
-      return { action: 'Acknowledge assignment', actor: responder };
-    case 'In progress':
-      if (pair.owner) return { action: 'Continue repair and post an update', actor: responder };
-  }
-  return { action: 'Assign responder', actor: 'Coordinator' };
-}
 
 function initialCutoff() {
   const hourAgo = new Date(Date.now() - 60 * 60 * 1000);
@@ -21,7 +10,7 @@ function initialCutoff() {
 export function ShiftHandoff({ snapshot }: { snapshot: Snapshot }) {
   const [since, setSince] = useState(initialCutoff);
   const cutoff = Date.parse(since);
-  const rows = snapshot.pairs.filter(pair => pair.status !== 'Verified')
+  const rows = snapshot.pairs.filter(isOpen)
     .sort((a, b) => Number(Boolean(a.owner)) - Number(Boolean(b.owner)));
 
   return <section className="panel list handoff" aria-labelledby="handoff-queue">
@@ -59,7 +48,7 @@ export function ShiftHandoff({ snapshot }: { snapshot: Snapshot }) {
               <small>{update.actor} · <a href={'#' + pair.id + '/' + update.revision}>
                 <time dateTime={update.recorded_at}>{formatTime(update.recorded_at)}</time>
               </a></small>
-              {Number.isFinite(cutoff) && (Date.parse(update.recorded_at) > cutoff
+              {Number.isFinite(cutoff) && (timestampValue(update.recorded_at) > cutoff
                 ? <span className="badge verified">Changed since</span>
                 : <small>No change since</small>)}
             </> : 'No update recorded'}

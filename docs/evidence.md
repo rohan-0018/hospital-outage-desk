@@ -151,6 +151,23 @@ Automated workflow, browser, and local Supabase checks ran. The manual handoff b
 - `npm run build` passed the TypeScript and Vite production build. `DOCKER_HOST=unix:///tmp/hospital-handoff-podman.sock npm run setup:local` succeeded. `DRILL_TEST_BACKEND=supabase npm test` passed all five workflow cases, including the live duplicate and replay checks.
 - `PLAYWRIGHT_BROWSERS_PATH=/tmp/handoff-chromium DRILL_TEST_PORT=4197 npm run test:e2e` passed all six Chromium cases in 28.0 seconds. `DRILL_TEST_BACKEND=supabase PLAYWRIGHT_BROWSERS_PATH=/tmp/handoff-chromium DRILL_TEST_PORT=4198 npm run test:e2e` passed five cases in 16.5 seconds with the demo-endpoint transport injection skipped.
 
+### Verify cited chatbot answers
+
+| Field | Record |
+| --- | --- |
+| Date | 2026-12-09 |
+| Stage | Test |
+| Task | Extend the read-only chatbot with changed-since, local verification, unassigned work, next action, and evidence follow-up queries. |
+| Codex capability | TypeScript and SQL implementation, Vitest boundary checks, and Chromium browser verification on the Docker-free demo and local Supabase. |
+| Actual model | not recorded |
+| Actual reasoning effort | not recorded |
+| Decision | Share the Shift handoff next-action rules and fetch the same authorized snapshot. Use the drill’s start date for a time without a date, interpret it in the browser’s timezone, and compare recorded events after the cutoff through the database read time. |
+| Commit or artifact | `Add cited handoff answers to outage chat` · [Query tests](../tests/chat-answer.test.ts) · [Browser tests](../tests/recovery.spec.ts) |
+
+- `npm run build` passed. `npm test` passed eight cases with the opt-in live case skipped. The focused tests exercised ambiguity, partial recovery, exact start and end boundaries, an event one microsecond after the cutoff, the drill date across midnight, and exclusion of unauthorized records and events.
+- `PLAYWRIGHT_BROWSERS_PATH=/tmp/handoff-chromium DRILL_TEST_PORT=4197 npm run test:e2e` passed all eight Docker-free Chromium cases in 31.6 seconds. Chromium clarified which lift, accepted “At Pharmacy,” listed unassigned records, and distinguished an empty answer, a disconnected stale answer, and an injected read failure. After Lab verified the network, the chat named Pharmacy staff for the remaining lift check and opened its repair-ready timeline event. The changed-since answer showed the timezone and interval, and its Alder Ward lift citation opened the matching record and focused the exact event.
+- `DOCKER_HOST=unix:///tmp/hospital-handoff-podman.sock npx supabase migration up --local` applied the snapshot clock migration. `DRILL_TEST_BACKEND=supabase npm test` passed all nine cases. The snapshot function retained invoker permissions. `DRILL_TEST_BACKEND=supabase PLAYWRIGHT_BROWSERS_PATH=/tmp/handoff-chromium DRILL_TEST_PORT=4198 npm run test:e2e` passed seven cases in 17.9 seconds. The Lab role could not cite the Pharmacy record. The demo-only dropped-submission injection was skipped.
+
 ### Verify the live local Supabase stack
 
 | Field | Record |
