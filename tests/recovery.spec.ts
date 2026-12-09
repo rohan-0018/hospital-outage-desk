@@ -127,7 +127,7 @@ test('two browsers keep the lift unresolved after lab recovery and catch up afte
     for (const [key, value] of entries) sessionStorage.setItem(key, value);
   }, deskSession);
   await mirror.goto(desk.url());
-  await expect(mirror.getByText('Connected', { exact: true })).toBeVisible();
+  await expect(mirror.getByRole('banner').getByText('Connected', { exact: true })).toBeVisible();
 
   const openServices = (page: Page) => page.locator('section').filter({
     has: page.getByRole('heading', { name: 'Unresolved services' }),
@@ -164,10 +164,23 @@ test('two browsers keep the lift unresolved after lab recovery and catch up afte
   await mirrorAnswerAfterLabCheck.getByRole('link', { name: 'Source update' }).click();
   await expect(mirrorDetail.locator('.timeline li:focus')).toContainText('Repair ready for local check.');
 
+  const alternateContext = await browser.newContext();
+  await invite(desk, await alternateContext.newPage(), 'responder');
+  await alternateContext.close();
+
   await ask(mirror, 'Has the lab network recovered?');
   await expect(mirror.locator('.answer')).toContainText('The ward recorded a passing local check.');
+  await mirror.getByRole('link', { name: 'Lab network', exact: true }).click();
+  await expect(mirrorDetail.getByRole('button', { name: 'Reopen outage' })).toBeEnabled();
+  const draft = 'Draft reopening note from the coordinator.';
+  await mirrorDetail.getByLabel('Update note').fill(draft);
   await wardContext.setOffline(true);
-  await expect(mirror.getByText('Disconnected · data may be stale')).toBeVisible();
+  await expect(mirror.getByRole('banner').getByText('Disconnected · data may be stale')).toBeVisible();
+  const detailSync = mirrorDetail.getByRole('group', { name: 'Connection and refresh' });
+  await expect(detailSync).toContainText('Disconnected · data may be stale');
+  const beforeReconnect = await detailSync.locator('time').getAttribute('datetime');
+  await expect(mirrorDetail.getByLabel('Update note')).toHaveValue(draft);
+  await expect(mirrorDetail.getByRole('button', { name: 'Reopen outage' })).toBeDisabled();
   await expect(mirror.getByRole('button', { name: 'Ask', exact: true })).toBeDisabled();
   await desk.getByRole('link', { name: 'Lab network', exact: true }).click();
   await expect(detail.getByRole('heading', { name: 'Lab network · Lab' })).toBeVisible();
@@ -180,7 +193,19 @@ test('two browsers keep the lift unresolved after lab recovery and catch up afte
   await expect(openServices(mirror).getByRole('link', { name: 'Lab network', exact: true })).toHaveCount(0);
 
   await wardContext.setOffline(false);
-  await expect(mirror.getByText('Connected', { exact: true })).toBeVisible();
+  await expect(mirror.getByRole('banner').getByText('Connected', { exact: true })).toBeVisible();
+  await expect(mirrorDetail.getByLabel('Update note')).toHaveValue(draft);
+  await expect(mirrorDetail.getByText('Record changed while you were editing.')).toBeVisible();
+  await expect(mirrorDetail.getByRole('button', { name: 'Assign responder' })).toBeDisabled();
+  await expect(mirrorDetail.getByText('Previous status: Verified')).toBeVisible();
+  await expect(mirrorDetail.getByText('Current status: In progress')).toBeVisible();
+  await expect(mirrorDetail.locator('.draft-review')).toContainText(reopenNote);
+  await expect(detailSync).toContainText('Connected');
+  await expect(detailSync.locator('time')).not.toHaveAttribute('datetime', beforeReconnect!);
+  await mirrorDetail.getByRole('button', { name: 'Use current record' }).click();
+  await expect(mirrorDetail.getByRole('button', { name: 'Assign responder' })).toBeEnabled();
+  await expect(mirrorDetail.getByLabel('Update note')).toHaveValue(draft);
+  await expect(mirrorDetail.getByText('Record changed while you were editing.')).toHaveCount(0);
   const updatedRow = openServices(mirror).getByRole('listitem').filter({ hasText: 'Lab network' });
   await expect(updatedRow).toContainText(reopenNote);
   await expect(mirror.getByText('Outage records have changed. Ask again for the current answer.')).toBeVisible();
@@ -239,18 +264,49 @@ test('labels a dropped submission as unconfirmed and recovers the recorded resul
   await page.goto('/');
   await page.getByRole('button', { name: 'Start a drill' }).click();
   await expect(page.getByText('Connected', { exact: true })).toBeVisible();
+  const oldRead = Promise.withResolvers<void>();
+  const releaseOld = Promise.withResolvers<void>();
+  const freshRead = Promise.withResolvers<void>();
+  const releaseFresh = Promise.withResolvers<void>();
+  let committed = false;
   await page.route('**/api/demo', async route => {
-    if (route.request().postDataJSON().operation !== 'report_outage') return route.continue();
+    const { operation } = route.request().postDataJSON();
+    if (operation === 'snapshot') {
+      const response = await route.fetch();
+      const [arrived, release] = committed ? [freshRead, releaseFresh] : [oldRead, releaseOld];
+      arrived.resolve();
+      await release.promise;
+      return route.fulfill({ response });
+    }
+    if (operation !== 'report_outage') return route.continue();
     await route.fetch();
+    committed = true;
     await route.abort('failed');
   });
   await page.getByRole('button', { name: 'Report outage' }).click();
   await page.getByLabel('Incident title').fill('Fictional lost response');
   await page.getByLabel('Service', { exact: true }).fill('Supply tracker');
   await page.getByLabel('Observed impact').fill('The fictional tracker is unreachable.');
-  await page.getByRole('button', { name: 'Submit report' }).click();
-  await expect(page.getByText('Submission unconfirmed.', { exact: false })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Supply tracker', exact: true })).toHaveCount(1);
+  try {
+    await oldRead.promise;
+    await page.getByRole('button', { name: 'Submit report' }).click();
+    await expect(page.getByText('Submission unconfirmed.', { exact: false })).toBeVisible();
+    releaseOld.resolve();
+    await freshRead.promise;
+    const banner = page.getByRole('banner');
+    // Give the browser a paint after the old response, while the fresh read is still held.
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    expect(await banner.getByText('Disconnected · data may be stale').isVisible()).toBe(true);
+    await expect(page.getByRole('link', { name: 'Supply tracker', exact: true })).toHaveCount(0);
+    releaseFresh.resolve();
+    await expect(banner.getByText('Connected', { exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Supply tracker', exact: true })).toHaveCount(1);
+    await expect(page.getByText('Submission confirmed.', { exact: true })).toHaveCount(0);
+    await expect(page.getByLabel('Observed impact')).toHaveValue('The fictional tracker is unreachable.');
+  } finally {
+    releaseOld.resolve();
+    releaseFresh.resolve();
+  }
 });
 
 test('filter preserves the unresolved total and keyboard reporting works at 320px', async ({ page }) => {

@@ -15,6 +15,15 @@ const errorText = (error: unknown) => error instanceof Error ? error.message : S
 
 type Submit = (operation: string, args: Record<string, unknown>) => Promise<boolean>;
 
+type ConnectionInfo = { live: boolean; lastSync: string };
+
+function ConnectionStatus({ live, lastSync }: ConnectionInfo) {
+  return <div className="sync-status" role="group" aria-label="Connection and refresh">
+    <span className={live ? 'connection online' : 'connection'} role="status">{live ? 'Connected' : 'Disconnected · data may be stale'}</span>
+    <small>Last successful refresh {lastSync ? <time dateTime={lastSync}>{formatTime(lastSync)}</time> : 'pending'}</small>
+  </div>;
+}
+
 function App() {
   const [drill, setDrill] = useState(savedDrill);
   const [snapshot, setSnapshot] = useState<Snapshot>();
@@ -109,7 +118,11 @@ function App() {
         }
       }
     }
-    refreshRef.current = refresh;
+    refreshRef.current = () => {
+      // A read started before the write settled cannot reconcile its result.
+      version++;
+      void refresh();
+    };
     const stop = watch(drill, refresh, available => {
       connected = available;
       version++;
@@ -191,7 +204,7 @@ function App() {
       <a className="brand" href={drill ? '?drill=' + drill : '/'}><span className="mark" aria-hidden="true">+</span><span>Outage Desk<small>Briar Lantern Hospital</small></span></a>
       {drill && <div className="identity">
         {snapshot && <span>{snapshot.member.label}</span>}
-        <span className={live ? 'connection online' : 'connection'} role="status">{live ? 'Connected' : 'Disconnected · data may be stale'}</span>
+        <ConnectionStatus live={live} lastSync={lastSync} />
       </div>}
     </div></header>
     <main>
@@ -205,7 +218,6 @@ function App() {
       </section> : <>
         <div className="page-head">
           <div><h1>{showHandoff ? 'Shift handoff' : role === 'coordinator' ? 'Coordinator dashboard' : role === 'ward' ? 'Ward verification' : role === 'responder' ? 'Repair assignments' : 'Outage handoff'}</h1>
-            {lastSync && <p>Last confirmed sync <time dateTime={lastSync}>{formatTime(lastSync)}</time></p>}
           </div>
           <div className="button-row">
             {(role === 'ward' || role === 'coordinator') && <button className="primary" ref={reportToggle} aria-expanded={reporting} aria-controls={reporting ? "outage-report" : undefined} aria-disabled={pending} onClick={() => {
@@ -220,10 +232,11 @@ function App() {
           <button aria-pressed={!showHandoff} onClick={() => setHandoff(false)}>Dashboard</button>
           <button aria-pressed={showHandoff} onClick={() => setHandoff(true)}>Shift handoff</button>
         </nav>}
-        <div role="status" className={!reporting && message ? 'notice' : undefined}>{!reporting && message}</div>
+        {!reporting && !pair && message && <p role="status" className="notice">{message}</p>}
         {snapshot && <>
           {reporting && <Report key={"report-" + drill} snapshot={snapshot} submit={submit} disabled={!live || pending} pending={pending} message={message} done={closeReport} />}
-          {pair && <Detail key={pair.id} pair={pair} snapshot={snapshot} submit={submit} disabled={!live || pending} />}
+          {pair && <Detail key={pair.id} pair={pair} snapshot={snapshot} submit={submit}
+            live={live} lastSync={lastSync} pending={pending} message={reporting ? '' : message} />}
           {selected && !pair && <p role="status">This record is unavailable to this viewer.</p>}
           {showHandoff ? <ShiftHandoff snapshot={snapshot} /> : <>
             <label className="filter">Filter services<input ref={filterInput} type="search" value={filter} onChange={event => setFilter(event.target.value)}
@@ -297,7 +310,14 @@ const actionNames: Record<string, string> = {
   assign: 'Assign responder', acknowledge: 'Acknowledge assignment', update: 'Post repair update',
   ready: 'Mark repair ready', pass: 'Confirm local recovery', fail: 'Record failed check', reopen: 'Reopen outage',
 };
-function Detail({ pair, snapshot, submit, disabled }: { pair: Pair; snapshot: Snapshot; submit: Submit; disabled: boolean }) {
+function Detail({ pair, snapshot, submit, live, lastSync, pending, message }: ConnectionInfo & {
+  pair: Pair; snapshot: Snapshot; submit: Submit; pending: boolean; message: string;
+}) {
+  const [draftBase, setDraftBase] = useState<Pair>();
+  const [note, setNote] = useState('');
+  const [assigned, setAssigned] = useState('');
+  const disabled = !live || pending;
+  const changed = draftBase && draftBase.revision !== pair.revision;
   const role = snapshot.member.role;
   const actions: string[] = [];
   if (role === 'coordinator' && pair.status !== 'Verified') actions.push('assign');
@@ -307,26 +327,64 @@ function Detail({ pair, snapshot, submit, disabled }: { pair: Pair; snapshot: Sn
   if (role !== 'responder' && pair.status === 'Verified') actions.push('reopen');
   const otherOwners = snapshot.people.filter(person => person.user_id !== pair.owner);
   const incident = snapshot.incidents.find(item => item.id === pair.incident_id);
+  const history = snapshot.events.filter(event => event.pair_id === pair.id);
+  const responder = otherOwners.find(person => person.user_id === assigned)?.user_id
+    ?? (assigned ? '' : otherOwners[0]?.user_id ?? '');
+
+  function startDraft() {
+    setDraftBase(base => base ?? pair);
+  }
+
   async function change(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = event.currentTarget;
-    const fields = new FormData(form, (event.nativeEvent as SubmitEvent).submitter);
-    const ok = await submit('change_pair', { item: pair.id, expected: pair.revision, ...Object.fromEntries(fields) });
-    if (ok) form.reset();
+    if (changed || disabled) return;
+    const fields = new FormData(event.currentTarget, (event.nativeEvent as SubmitEvent).submitter);
+    const ok = await submit('change_pair', {
+      item: pair.id, expected: draftBase?.revision ?? pair.revision, ...Object.fromEntries(fields),
+    });
+    if (ok) {
+      setNote('');
+      setAssigned('');
+      setDraftBase(undefined);
+    }
   }
   return <section className="panel form-panel" id={pair.id} tabIndex={-1} aria-label="Incident detail">
     <div className="detail-head"><div><p>{incident?.title}</p><h2>{pair.service} · {pair.location}</h2></div><a href="#">Close detail</a></div>
+    <ConnectionStatus live={live} lastSync={lastSync} />
+    {message && <p role="status" className="notice">{message}</p>}
     <p><strong>{pair.status}</strong> · {ownerName(snapshot, pair)}</p>
     <p className="incident-pairs">Affected services in your view {snapshot.pairs.filter(item => item.incident_id === pair.incident_id)
       .map(item => <a key={item.id} href={'#' + item.id} aria-current={item.id === pair.id ? 'true' : undefined}>{item.service} · {item.location}</a>)}</p>
-    {actions.length > 0 && <form onSubmit={change}>
-      {actions.includes('assign') && <label>Responder<select name="assigned" required>{otherOwners.map(person => <option key={person.user_id} value={person.user_id}>{person.label}</option>)}</select></label>}
+    {changed && <div className="draft-review">
+      <p role="status"><strong>Record changed while you were editing.</strong> Review the updates before using your draft.</p>
+      <p>Previous status: {draftBase.status}<br />Current status: {pair.status}</p>
+      {draftBase.owner !== pair.owner && <p>Assigned responder changed from {ownerName(snapshot, draftBase)} to {ownerName(snapshot, pair)}.</p>}
+      <ul>{history.filter(event => event.revision > draftBase.revision).map(event =>
+        <li key={event.revision}><a href={'#' + pair.id + '/' + event.revision}>{event.status}</a> · {event.actor} · {event.note}</li>
+      )}</ul>
+      <button type="button" disabled={disabled} onClick={() => setDraftBase(pair)}>Use current record</button>
+    </div>}
+    {(actions.length > 0 || draftBase) && <form onSubmit={change}>
+      {actions.includes('assign') && <label>Responder<select name="assigned" required value={responder} disabled={pending}
+        onChange={event => { startDraft(); setAssigned(event.target.value); }}>
+        {!responder && <option value="">Select a responder</option>}
+        {otherOwners.map(person => <option key={person.user_id} value={person.user_id}>{person.label}</option>)}
+      </select></label>}
       {actions.includes('assign') && !otherOwners.length && <p>Invite another responder to make an assignment.</p>}
-      <label>{role === 'ward' ? 'Local check or reason' : 'Update note'}<textarea name="note" required maxLength={1000} /></label>
-      <div className="button-row">{actions.map(action => <button className="primary" key={action} name="operation" value={action} disabled={disabled || (action === 'assign' && !otherOwners.length)}>{actionNames[action]}</button>)}</div>
+      {!actions.length && <p>No actions are available for your role at the current status. You can still copy your draft.</p>}
+      <label>{role === 'ward' ? 'Local check or reason' : 'Update note'}<textarea name="note" required maxLength={1000}
+        value={note} readOnly={pending || !actions.length} onChange={event => {
+          startDraft();
+          if (!assigned && actions.includes('assign')) setAssigned(responder);
+          setNote(event.target.value);
+        }} /></label>
+      {actions.length > 0 && <div className="button-row">{actions.map(action =>
+        <button className="primary" key={action} name="operation" value={action}
+          disabled={disabled || changed || (action === 'assign' && !otherOwners.length)}>{actionNames[action]}</button>
+      )}</div>}
     </form>}
     <h3>Service history</h3>
-    <ol className="timeline">{snapshot.events.filter(event => event.pair_id === pair.id).map(event =>
+    <ol className="timeline">{history.map(event =>
       <li key={event.revision} id={pair.id + '/' + event.revision} tabIndex={-1}><strong>{event.status}</strong><p>{event.note}</p><small>{event.actor}{event.owner_label && ' · Owner: ' + event.owner_label} · <time dateTime={event.recorded_at}>{formatTime(event.recorded_at)}</time></small></li>
     )}</ol>
   </section>;

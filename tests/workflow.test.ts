@@ -112,6 +112,15 @@ test('concurrent updates and duplicate verification produce one committed event 
   expect(events.map(event => event.revision)).toEqual([6, 5, 4, 3, 2, 1]);
   expect(events.filter(event => event.action === 'update').map(event => event.note)).toEqual([notes[winner]]);
   expect(events.filter(event => event.action === 'pass')).toHaveLength(1);
+
+  await change(coordinator, 6, 'reopen', 'The lab terminal lost its connection again');
+  await expect(change(ward, 5, 'pass', 'Delayed first check')).rejects.toThrow(/Record changed/);
+  await change(responder, 7, 'ready', 'Ready for a new local check');
+  await expect(change(ward, 5, 'pass', 'Delayed first check')).rejects.toThrow(/Record changed/);
+  const { rows: [{ result: reopened }] } = await sql(coordinator, 'select drill_snapshot($1) as result', [drill]);
+  expect(reopened.pairs.find(pair => pair.id === item))
+    .toMatchObject({ status: 'Awaiting ward verification', revision: 8 });
+  expect(reopened.events.filter(event => event.pair_id === item && event.action === 'pass')).toHaveLength(1);
 });
 
 test('persistent demo reload retains outage history and identity isolation', async () => {
@@ -202,6 +211,12 @@ test.skipIf(process.env.DRILL_TEST_BACKEND !== 'supabase')('live Supabase accept
     const state = await read();
     expect(state.pairs.map(pair => [pair.location, pair.status])).toEqual([['Lab', 'Verified'], ['Pharmacy', 'Reported']]);
     expect(state.events.filter(event => event.pair_id === item && event.action === 'pass')).toHaveLength(1);
+    await change(coordinator.client, 6, 'reopen', 'Lost local connectivity again');
+    await expect(change(ward.client, 5, 'pass', 'Delayed first check')).rejects.toThrow(/Record changed/);
+    await change(responder.client, 7, 'ready', 'Ready for another local check');
+    await expect(change(ward.client, 5, 'pass', 'Delayed first check')).rejects.toThrow(/Record changed/);
+    expect((await read()).pairs.find(pair => pair.id === item))
+      .toMatchObject({ status: 'Awaiting ward verification', revision: 8 });
   } finally {
     await Promise.all(clients.map(client => client.auth.signOut({ scope: 'local' })));
   }

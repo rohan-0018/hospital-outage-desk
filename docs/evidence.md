@@ -131,6 +131,26 @@ Automated workflow, browser, and local Supabase checks ran. The manual handoff b
 - The browser brought Lab network and Pharmacy lift to repair-ready and verified the network in the Lab session. The coordinator queue updated without a reload. Pharmacy lift stayed open, named Pharmacy staff for the next check, and retained the assigned responder. Its timestamp opened the responder’s repair-ready history entry, and its service link opened the record. An older unassigned Alder Ward phones outage stayed first in the queue with “No change since” while the lift showed “Changed since.” The queue fit a 320 CSS pixel viewport without horizontal overflow.
 - Live Supabase verification and the separate timed human handoff baseline remain pending.
 
+### Verify connection recovery and concurrent edits
+
+| Field | Record |
+| --- | --- |
+| Date | 2026-12-09 |
+| Stage | Test |
+| Task | Reproduce connection and editing races, retain drafts, and verify recovery on the demo and local Supabase. |
+| Codex capability | Source and SQL review, Vitest, Playwright network interception, and local Supabase verification through Podman. |
+| Actual model | not recorded |
+| Actual reasoning effort | not recorded |
+| Decision | Keep the existing row lock, expected revision check, role checks, and unique event revision as the duplicate-write protection. Keep each draft on the revision it started from and require review before submitting against a newer revision. |
+| Commit or artifact | `Reconcile outage drafts after reconnect` · [Browser tests](../tests/recovery.spec.ts) · [Workflow tests](../tests/workflow.test.ts) |
+
+- The baseline at `063de8b` already disabled submission while offline, kept the note in the open form, treated a dropped response as unconfirmed, and refreshed on reconnect. `npm test` passed four demo tests with the opt-in Supabase case skipped. Competing writes at one revision committed once. Duplicate verification left one passing event. A replay of the old check was rejected both immediately after reopening and after the responder made the record ready for another verification.
+- The baseline reconnect browser run passed five cases and failed the new draft review assertion. Another browser reopened Lab network while the coordinator was offline. The returning coordinator got the authoritative “In progress” status, but their draft moved from the reopen form to the assignment form without an explanation or a review step.
+- Snapshot reads already ran one at a time, and Realtime messages were refresh signals. A targeted run of the delayed-response test against an untouched copy of `063de8b` on port 4199 exposed a different race. Releasing a pre-write read after a write response was lost briefly returned the dashboard to “Connected” while the post-write read was still held. The client now discards a read that started before the submission settled.
+- The new reconnect check verifies that the detail and dashboard show the disconnected state, the detail refresh time advances on reconnect, the reopening appears in the review, and the coordinator must choose **Use current record** before sending the saved draft. The demo transport test verifies the draft stays visible and the dropped response leaves the submission labeled unconfirmed while a fresh snapshot reconciles the accepted report.
+- `npm run build` passed the TypeScript and Vite production build. `DOCKER_HOST=unix:///tmp/hospital-handoff-podman.sock npm run setup:local` succeeded. `DRILL_TEST_BACKEND=supabase npm test` passed all five workflow cases, including the live duplicate and replay checks.
+- `PLAYWRIGHT_BROWSERS_PATH=/tmp/handoff-chromium DRILL_TEST_PORT=4197 npm run test:e2e` passed all six Chromium cases in 28.0 seconds. `DRILL_TEST_BACKEND=supabase PLAYWRIGHT_BROWSERS_PATH=/tmp/handoff-chromium DRILL_TEST_PORT=4198 npm run test:e2e` passed five cases in 16.5 seconds with the demo-endpoint transport injection skipped.
+
 ### Verify the live local Supabase stack
 
 | Field | Record |

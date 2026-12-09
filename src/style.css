@@ -75,3 +75,9 @@ button[aria-disabled="true"] { opacity: .5; cursor: default; }
 @media (max-width: 500px) {
   .handoff .pair-list li { grid-template-columns: 1fr; }
 }
+
+.sync-status { line-height: 1.35; }
+.top .sync-status small { opacity: 1; }
+.draft-review { border-left: 3px solid #9b6a17; background: #fff6dc; padding: .75rem 1rem; margin: 1rem 0; overflow-wrap: anywhere; }
+.draft-review p { margin: 0 0 .5rem; }
+.draft-review ul { padding-left: 1.25rem; }
