@@ -380,3 +380,36 @@ On 2026-12-04, Codex used Git, GitHub CLI, and source inspection to audit the 13
 - `CI=true npm test` passed four tests and skipped the opt-in live Supabase test.
 - With Chromium already available on this machine, `CI=true npx playwright install chromium` and `CI=true npm run test:e2e` completed. All five browser cases passed, including the lab passing its check while the pharmacy lift stayed unresolved and the second browser caught up after reconnect.
 - The hosted push run above also passed the runner’s Ubuntu dependency installation.
+
+## v0.2.0 release audit
+
+| Field | Record |
+| --- | --- |
+| Date | 2026-12-14 |
+| Task | Audit the Shift handoff branch and prepare the next minor source release. |
+| Codex capability | Git and SQL review, GitHub CLI, Vitest, Playwright Chromium, and local Supabase. |
+| Actual model | not recorded |
+| Actual reasoning effort | not recorded |
+| Decision | Preserve v0.1.1 and use a new minor tag for the handoff dashboard, cited answers, and evening drill. |
+
+| Challenge stage | Evidence and status |
+| --- | --- |
+| Understand | [Interview guide and fictional packet](understand.md) document the workflow assumptions and manual comparison. Interviews and participant outcomes are pending. |
+| Plan | [Prototype plan](plan.md) defines independent recovery, location-scoped permission, reconnection, and handoff measurement. The [evening facilitator guide](understand.md#comparable-evening-handoff-baseline) defines the later three-row scoring key. |
+| Build | [Handoff](../src/handoff.tsx), [chat answers](../src/chat-answer.ts), and [evening fixture](../supabase/migrations/202612040006_evening_handoff.sql) implement the workflow through the existing authorized snapshot. |
+| Test | [Unit and boundary checks](../tests/chat-answer.test.ts), [database checks](../tests/workflow.test.ts), [browser recovery](../tests/recovery.spec.ts), and [evening scoring](../tests/evening-handoff.spec.ts) cover the changes. |
+| Review | The accessibility evidence above records the reproduced issues, captures, and targeted checks. Physical-device and human screen-reader sessions remain pending. |
+| Document | The [90-second walkthrough](../README.md#90-second-walkthrough) puts preparation before the timed sequence. The 90 seconds are a presentation budget. Human timing remains pending. |
+| Ship | [v0.1.1](https://github.com/rohan-0018/hospital-outage-desk/releases/tag/v0.1.1) was confirmed public and still points to `bde6c48`. The [v0.2.0 release page](https://github.com/rohan-0018/hospital-outage-desk/releases/tag/v0.2.0) is the record for the new tag and clean-checkout verification. |
+| Automate | [GitHub Actions](https://github.com/rohan-0018/hospital-outage-desk/actions) runs the build, unit and workflow tests, and Chromium against the Docker-free backend. Live Supabase coverage is recorded separately. |
+
+The branch review covered the SQL migrations, demo dispatch, client reads and writes, fixtures, test data, screenshots, and evidence links. The snapshot remains security-invoker and checks membership through the existing policies. The evening seed accepts no drill identifier and creates its own drill before adding records. Role and revision rules for staff writes remain in the shared SQL functions. The branch has no tracked local configuration or database files. The fixture names, notes, and captured report are fictional. A scan of added lines across feature commits found no common credential patterns.
+
+Participant interviews, actual manual and app handoff results, physical-device testing, human screen-reader testing, and human walkthrough timing remain pending. This release provides a local source demo.
+
+| Backend | Checks in the release audit |
+| --- | --- |
+| Docker-free demo | `npm ci --offline` and `npm run build` passed. The build also passed with Supabase configuration blanked. `npm test` passed nine cases and skipped the live-only case. `PLAYWRIGHT_BROWSERS_PATH=/tmp/handoff-chromium DRILL_TEST_PORT=4197 npm run test:e2e` passed all 11 Chromium cases in 42.7 seconds, including the injected lost response. |
+| Local Supabase | `npm run setup:local` passed through the Podman socket. `DRILL_TEST_BACKEND=supabase npm test` passed all 10 cases. `DRILL_TEST_BACKEND=supabase PLAYWRIGHT_BROWSERS_PATH=/tmp/handoff-chromium DRILL_TEST_PORT=4198 npm run test:e2e` passed 10 Chromium cases in 28.8 seconds and skipped the demo-only endpoint fault. The run exercised Realtime, local verification, source links, and evening scoring. |
+
+All relative file links in the README, evidence pack, plan, and facilitator guide resolved. Earlier local command results without retained raw logs remain labeled as reported results. The release page carries the public PR and CI references.

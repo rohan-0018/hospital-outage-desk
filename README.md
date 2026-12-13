@@ -12,9 +12,9 @@ This solo Build with Codex prototype gives **Briar Lantern Hospital**, a fiction
 
 ## Challenge release
 
-The Docker-free source release is tagged `v0.1.1`. From a Git clone, run `git switch --detach v0.1.1` and follow the quick start. From the release page, download and extract the source archive, then run the same commands in the extracted directory.
+Use the [v0.2.0 Docker-free source release](https://github.com/rohan-0018/hospital-outage-desk/releases/tag/v0.2.0) for the Shift handoff and evening drill. From a Git clone, run `git switch --detach v0.2.0` and follow the quick start. From the release page, download and extract the source archive, then run the same commands in the extracted directory.
 
-[GitHub release](https://github.com/rohan-0018/hospital-outage-desk/releases/tag/v0.1.1) · [Evidence pack](docs/evidence.md)
+[Earlier v0.1.1 release](https://github.com/rohan-0018/hospital-outage-desk/releases/tag/v0.1.1) · [Evidence pack](docs/evidence.md)
 
 ## Quick start and demo access
 
@@ -35,14 +35,15 @@ Choose **Evening shift handoff**, read the task, and select **Start timer** when
 
 ## 90-second walkthrough
 
-For the timed walkthrough, start the seeded drill and prepare three views in separate browser sessions. Open the coordinator desk, accept a responder invitation, and accept a **Ward staff → Lab** invitation. Keep each view open.
+Before the 90 seconds, choose **Start seeded drill**. Invite a responder and **Ward staff → Lab** into separate browser sessions. Assign the Lab network and Pharmacy lift to the responder. In the responder session, acknowledge both assignments and mark both repairs ready with a note. Keep the coordinator and Lab sessions open.
 
 | Time | What to show |
 | --- | --- |
-| 0–20 s | On the coordinator dashboard, open **Lab network**. Show that it shares **Morning service interruption** with **Pharmacy lift**, which is also unresolved. Assign both services to the same responder, entering an assignment note for each. |
-| 20–45 s | In the responder view, acknowledge each assignment with a note, then enter a second note and choose **Mark repair ready** for each. Point out **Awaiting ward verification** on both rows. |
-| 45–65 s | In the Lab view, open **Lab network** and enter a fictional local check such as “The lab terminal can reach the scheduling service.” Choose **Confirm local recovery**. |
-| 65–90 s | Back at the desk, show that the lab is verified and the pharmacy lift is still unresolved. In **Ask the outage desk**, ask **What is still down?** Open the pharmacy lift’s **Source update** to show the timestamped repair update. |
+| 0–25 s | Open **Shift handoff** as coordinator. Show the two unresolved rows, their locations and assigned responder, and the next actor on each row. Both repairs are ready for local verification. |
+| 25–55 s | In the second browser, open **Lab network** as Lab staff. Enter “The lab terminal can reach the scheduling service” and choose **Confirm local recovery**. Return to the coordinator view and observe Lab network leave the unresolved list without a reload. |
+| 55–90 s | In **Ask the outage desk**, ask **Who needs to act next on the pharmacy lift, and why?** The answer identifies Pharmacy staff for the local check. Select **Source update** to open the responder’s timestamped repair-ready note. |
+
+For the separate scored exercise, choose **Evening shift handoff** from the desk or launch screen.
 
 ## Architecture
 
