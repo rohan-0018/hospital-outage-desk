@@ -111,6 +111,87 @@ Automated workflow, browser, and local Supabase checks ran. The manual handoff b
 
 [Workflow tests](../tests/workflow.test.ts) · [Browser tests](../tests/recovery.spec.ts) · Commits `693b19a`, `cc1177e`
 
+### Verify Shift handoff
+
+| Field | Record |
+| --- | --- |
+| Date | 2026-12-09 |
+| Stage | Test |
+| Task | Build and verify the coordinator’s Shift handoff queue. |
+| Codex capability | Git worktree isolation, React and TypeScript implementation, Vitest, and Playwright Chromium browser automation. |
+| Actual model | not recorded |
+| Actual reasoning effort | not recorded |
+| Decision | Reuse the authorized drill snapshot and its service and history links. Put unassigned rows first. Use a local date-time cutoff, initialized to one hour before opening the view, to mark recent updates while keeping older unresolved rows visible. |
+| Commit or artifact | `Add coordinator shift handoff` on `feature/shift-handoff` · [Browser regression](../tests/recovery.spec.ts) |
+
+- Baseline at `a03939b` on Node.js 22.23.1. `npm ci --offline` and `npm run build` passed. `npm test` passed four cases with the opt-in Supabase case skipped. `PLAYWRIGHT_BROWSERS_PATH=/tmp/handoff-chromium npx playwright install chromium` succeeded using the cached binaries in a writable directory. `PLAYWRIGHT_BROWSERS_PATH=/tmp/handoff-chromium DRILL_TEST_PORT=4197 npm run test:e2e` passed all five baseline Chromium cases.
+- With Shift handoff implemented, `npm run build` passed and `npm test` passed four cases with the opt-in Supabase case skipped.
+
+- The first Chromium run passed all five existing cases. The new case failed on a row locator scoped to the queue twice. After correcting the locator, `PLAYWRIGHT_BROWSERS_PATH=/tmp/handoff-chromium DRILL_TEST_PORT=4197 npm run test:e2e` passed all six cases in 24.0 seconds.
+- The browser brought Lab network and Pharmacy lift to repair-ready and verified the network in the Lab session. The coordinator queue updated without a reload. Pharmacy lift stayed open, named Pharmacy staff for the next check, and retained the assigned responder. Its timestamp opened the responder’s repair-ready history entry, and its service link opened the record. An older unassigned Alder Ward phones outage stayed first in the queue with “No change since” while the lift showed “Changed since.” The queue fit a 320 CSS pixel viewport without horizontal overflow.
+- Live Supabase verification and the separate timed human handoff baseline remain pending.
+
+### Verify connection recovery and concurrent edits
+
+| Field | Record |
+| --- | --- |
+| Date | 2026-12-09 |
+| Stage | Test |
+| Task | Reproduce connection and editing races, retain drafts, and verify recovery on the demo and local Supabase. |
+| Codex capability | Source and SQL review, Vitest, Playwright network interception, and local Supabase verification through Podman. |
+| Actual model | not recorded |
+| Actual reasoning effort | not recorded |
+| Decision | Keep the existing row lock, expected revision check, role checks, and unique event revision as the duplicate-write protection. Keep each draft on the revision it started from and require review before submitting against a newer revision. |
+| Commit or artifact | `Reconcile outage drafts after reconnect` · [Browser tests](../tests/recovery.spec.ts) · [Workflow tests](../tests/workflow.test.ts) |
+
+- The baseline at `063de8b` already disabled submission while offline, kept the note in the open form, treated a dropped response as unconfirmed, and refreshed on reconnect. `npm test` passed four demo tests with the opt-in Supabase case skipped. Competing writes at one revision committed once. Duplicate verification left one passing event. A replay of the old check was rejected both immediately after reopening and after the responder made the record ready for another verification.
+- The baseline reconnect browser run passed five cases and failed the new draft review assertion. Another browser reopened Lab network while the coordinator was offline. The returning coordinator got the authoritative “In progress” status, but their draft moved from the reopen form to the assignment form without an explanation or a review step.
+- Snapshot reads already ran one at a time, and Realtime messages were refresh signals. A targeted run of the delayed-response test against an untouched copy of `063de8b` on port 4199 exposed a different race. Releasing a pre-write read after a write response was lost briefly returned the dashboard to “Connected” while the post-write read was still held. The client now discards a read that started before the submission settled.
+- The new reconnect check verifies that the detail and dashboard show the disconnected state, the detail refresh time advances on reconnect, the reopening appears in the review, and the coordinator must choose **Use current record** before sending the saved draft. The demo transport test verifies the draft stays visible and the dropped response leaves the submission labeled unconfirmed while a fresh snapshot reconciles the accepted report.
+- `npm run build` passed the TypeScript and Vite production build. `DOCKER_HOST=unix:///tmp/hospital-handoff-podman.sock npm run setup:local` succeeded. `DRILL_TEST_BACKEND=supabase npm test` passed all five workflow cases, including the live duplicate and replay checks.
+- `PLAYWRIGHT_BROWSERS_PATH=/tmp/handoff-chromium DRILL_TEST_PORT=4197 npm run test:e2e` passed all six Chromium cases in 28.0 seconds. `DRILL_TEST_BACKEND=supabase PLAYWRIGHT_BROWSERS_PATH=/tmp/handoff-chromium DRILL_TEST_PORT=4198 npm run test:e2e` passed five cases in 16.5 seconds with the demo-endpoint transport injection skipped.
+
+### Verify cited chatbot answers
+
+| Field | Record |
+| --- | --- |
+| Date | 2026-12-09 |
+| Stage | Test |
+| Task | Extend the read-only chatbot with changed-since, local verification, unassigned work, next action, and evidence follow-up queries. |
+| Codex capability | TypeScript and SQL implementation, Vitest boundary checks, and Chromium browser verification on the Docker-free demo and local Supabase. |
+| Actual model | not recorded |
+| Actual reasoning effort | not recorded |
+| Decision | Share the Shift handoff next-action rules and fetch the same authorized snapshot. Use the drill’s start date for a time without a date, interpret it in the browser’s timezone, and compare recorded events after the cutoff through the database read time. |
+| Commit or artifact | `Add cited handoff answers to outage chat` · [Query tests](../tests/chat-answer.test.ts) · [Browser tests](../tests/recovery.spec.ts) |
+
+- `npm run build` passed. `npm test` passed eight cases with the opt-in live case skipped. The focused tests exercised ambiguity, partial recovery, exact start and end boundaries, an event one microsecond after the cutoff, the drill date across midnight, and exclusion of unauthorized records and events.
+- `PLAYWRIGHT_BROWSERS_PATH=/tmp/handoff-chromium DRILL_TEST_PORT=4197 npm run test:e2e` passed all eight Docker-free Chromium cases in 31.6 seconds. Chromium clarified which lift, accepted “At Pharmacy,” listed unassigned records, and distinguished an empty answer, a disconnected stale answer, and an injected read failure. After Lab verified the network, the chat named Pharmacy staff for the remaining lift check and opened its repair-ready timeline event. The changed-since answer showed the timezone and interval, and its Alder Ward lift citation opened the matching record and focused the exact event.
+- `DOCKER_HOST=unix:///tmp/hospital-handoff-podman.sock npx supabase migration up --local` applied the snapshot clock migration. `DRILL_TEST_BACKEND=supabase npm test` passed all nine cases. The snapshot function retained invoker permissions. `DRILL_TEST_BACKEND=supabase PLAYWRIGHT_BROWSERS_PATH=/tmp/handoff-chromium DRILL_TEST_PORT=4198 npm run test:e2e` passed seven cases in 17.9 seconds. The Lab role could not cite the Pharmacy record. The demo-only dropped-submission injection was skipped.
+
+### Evening shift handoff
+
+| Field | Record |
+| --- | --- |
+| Date | 2026-12-14 |
+| Stage | Test |
+| Task | Add the isolated evening fixture, timed handoff submission, and comparable manual baseline. |
+| Codex capability | PostgreSQL seeding, React form and scoring implementation, Vitest, and Chromium browser automation. |
+| Actual model | not recorded |
+| Actual reasoning effort | not recorded |
+| Decision | Use a fresh drill per visitor and score against the authorized snapshot at timer start. Reuse the handoff workflow to determine each expected next action. |
+| Commit or artifact | `Add timed evening shift handoff drill` · [Browser cases](../tests/evening-handoff.spec.ts) · [Facilitator guide](understand.md#comparable-evening-handoff-baseline) |
+
+#### Automated verification
+
+- `npm ci --offline`, `npm run build`, and `npm test` passed on Node.js 22.23.1. The default workflow suite passed nine tests with one opt-in Supabase test skipped. The seed check confirmed four records with repeatable states, a four-hour-old unassigned outage, a local verification event, and cross-drill isolation.
+- The first browser run exposed scoring that tried to trim a numeric draft row ID and two existing locators that also matched the new scenario button. Scoring now examines the four response fields, and those locators select the exact Shift handoff label.
+- `PLAYWRIGHT_BROWSERS_PATH=/tmp/handoff-chromium DRILL_TEST_PORT=4197 npm run test:e2e` passed all 11 Chromium cases in 43.3 seconds. The perfect handoff scored 0 missed, 0 extra, and 3 of 3 next actions. Omitting Pharmacy lift scored 1 missed, 0 extra, and 2 of 3 next actions. Adding verified Lab network scored 0 missed, 1 extra, and 3 of 3 next actions. The browser confirmed the key stayed hidden before submission, access from a separate visitor was denied, and the original seeded drill was still available.
+- `DOCKER_HOST=unix:///tmp/hospital-handoff-podman.sock npx supabase migration up --local` applied the evening migration. `DRILL_TEST_BACKEND=supabase npm test` passed all 10 tests. `DRILL_TEST_BACKEND=supabase PLAYWRIGHT_BROWSERS_PATH=/tmp/handoff-chromium DRILL_TEST_PORT=4198 npm run test:e2e` passed 10 Chromium tests in 33.5 seconds, including all three scoring cases. The demo-only dropped-submission test was skipped.
+
+#### Participant results
+
+- Manual baseline pending. App drill pending. No participant has completed either run in this evidence pack.
+
 ### Verify the live local Supabase stack
 
 | Field | Record |
@@ -152,6 +233,30 @@ Automated workflow, browser, and local Supabase checks ran. The manual handoff b
 Code and mobile keyboard review completed. Physical-device and screen-reader checks are pending.
 
 [Chat invalidation and source links](../src/chat.tsx) · [Mobile keyboard regression](../tests/recovery.spec.ts) · Commit `0cc7909`
+
+### Review mobile reporting, keyboard verification, and live handoff
+
+| Field | Record |
+| --- | --- |
+| Date | 2026-12-14 |
+| Stage | Review |
+| Task | Complete the report, repair verification, and live handoff flows in Chromium and fix reproduced issues. |
+| Codex capability | Playwright keyboard and accessibility assertions, parallel browser sessions, screenshot inspection, viewport and forced-colors emulation. |
+| Actual model | not recorded |
+| Actual reasoning effort | not recorded |
+| Decision | Preserve focus on surviving controls and give focus a nearby destination when a live update removes the active control. Use concise polite announcements for connection and handoff changes. |
+| Commit or artifact | `Preserve focus during live outage updates` · [Browser regressions](../tests/recovery.spec.ts) |
+
+| Workflow or check | Before | After |
+| --- | --- | --- |
+| Report an outage at 320 CSS pixels | Report submitted with labeled controls and no page overflow. The native incident chooser truncated the long selected title. | The full title wraps beneath the chooser and is exposed as its accessible description. Reporting still completes and returns focus to the report toggle. [Before](evidence-images/mobile-report-before.png) · [After](evidence-images/mobile-report-after.png) |
+| Verify a Lab repair by keyboard | Tab and Enter reached the record and submitted the local result. Focus fell out of the detail when the verification button disappeared. | Chromium confirmed the verification and focus returned to the detail. History says when the event was recorded, with its UTC offset. |
+| Prepare a handoff during a second-browser update | The coordinator received the ward change. When the focused Lab row left the unresolved list, focus had no useful destination. The open detail also duplicated the connection live region. | On row removal, focus moves to the unresolved heading and one polite summary identifies the change. A live update to a record being edited retained the exact draft and textarea focus. The detail retains the connection text, and the banner announces changes. |
+| Status and time cues | Badge text already identified states without color. Row and history timestamps lacked consistent context and an offset. | The forced-colors handoff capture retained status, ownership, and change labels. Recorded time, last successful refresh, and the cutoff timezone have distinct labels. |
+
+Review methods were Chromium viewport emulation at 320 and 390 CSS pixels, screenshot inspection, forced-colors emulation, and targeted automated accessibility checks for accessible names and descriptions, focus, and live-region markup. Physical-device testing and human screen-reader testing remain pending.
+
+`npm ci --offline` and `npm run build` passed. `npm test` passed nine tests with the opt-in case skipped, and `DRILL_TEST_BACKEND=supabase npm test` passed all ten. The first post-fix Supabase run exposed a test that could type into the previous record while the hash navigation completed. The regression now waits for the selected Lab record before entering the draft. `DRILL_TEST_BACKEND=supabase PLAYWRIGHT_BROWSERS_PATH=/tmp/handoff-chromium DRILL_TEST_PORT=4198 npm run test:e2e` then passed ten Chromium cases in 17.9 seconds, with the demo-only dropped-submission test skipped. `PLAYWRIGHT_BROWSERS_PATH=/tmp/handoff-chromium DRILL_TEST_PORT=4197 npm run test:e2e` passed all eleven demo Chromium cases in 31.4 seconds.
 
 ### Review recovery accuracy and mobile reporting
 
@@ -275,3 +380,36 @@ On 2026-12-04, Codex used Git, GitHub CLI, and source inspection to audit the 13
 - `CI=true npm test` passed four tests and skipped the opt-in live Supabase test.
 - With Chromium already available on this machine, `CI=true npx playwright install chromium` and `CI=true npm run test:e2e` completed. All five browser cases passed, including the lab passing its check while the pharmacy lift stayed unresolved and the second browser caught up after reconnect.
 - The hosted push run above also passed the runner’s Ubuntu dependency installation.
+
+## v0.2.0 release audit
+
+| Field | Record |
+| --- | --- |
+| Date | 2026-12-14 |
+| Task | Audit the Shift handoff branch and prepare the next minor source release. |
+| Codex capability | Git and SQL review, GitHub CLI, Vitest, Playwright Chromium, and local Supabase. |
+| Actual model | not recorded |
+| Actual reasoning effort | not recorded |
+| Decision | Preserve v0.1.1 and use a new minor tag for the handoff dashboard, cited answers, and evening drill. |
+
+| Challenge stage | Evidence and status |
+| --- | --- |
+| Understand | [Interview guide and fictional packet](understand.md) document the workflow assumptions and manual comparison. Interviews and participant outcomes are pending. |
+| Plan | [Prototype plan](plan.md) defines independent recovery, location-scoped permission, reconnection, and handoff measurement. The [evening facilitator guide](understand.md#comparable-evening-handoff-baseline) defines the later three-row scoring key. |
+| Build | [Handoff](../src/handoff.tsx), [chat answers](../src/chat-answer.ts), and [evening fixture](../supabase/migrations/202612040006_evening_handoff.sql) implement the workflow through the existing authorized snapshot. |
+| Test | [Unit and boundary checks](../tests/chat-answer.test.ts), [database checks](../tests/workflow.test.ts), [browser recovery](../tests/recovery.spec.ts), and [evening scoring](../tests/evening-handoff.spec.ts) cover the changes. |
+| Review | The accessibility evidence above records the reproduced issues, captures, and targeted checks. Physical-device and human screen-reader sessions remain pending. |
+| Document | The [90-second walkthrough](../README.md#90-second-walkthrough) puts preparation before the timed sequence. The 90 seconds are a presentation budget. Human timing remains pending. |
+| Ship | [v0.1.1](https://github.com/rohan-0018/hospital-outage-desk/releases/tag/v0.1.1) was confirmed public and still points to `bde6c48`. The [v0.2.0 release page](https://github.com/rohan-0018/hospital-outage-desk/releases/tag/v0.2.0) is the record for the new tag and clean-checkout verification. |
+| Automate | [GitHub Actions](https://github.com/rohan-0018/hospital-outage-desk/actions) runs the build, unit and workflow tests, and Chromium against the Docker-free backend. Live Supabase coverage is recorded separately. |
+
+The branch review covered the SQL migrations, demo dispatch, client reads and writes, fixtures, test data, screenshots, and evidence links. The snapshot remains security-invoker and checks membership through the existing policies. The evening seed accepts no drill identifier and creates its own drill before adding records. Role and revision rules for staff writes remain in the shared SQL functions. The branch has no tracked local configuration or database files. The fixture names, notes, and captured report are fictional. A scan of added lines across feature commits found no common credential patterns.
+
+Participant interviews, actual manual and app handoff results, physical-device testing, human screen-reader testing, and human walkthrough timing remain pending. This release provides a local source demo.
+
+| Backend | Checks in the release audit |
+| --- | --- |
+| Docker-free demo | `npm ci --offline` and `npm run build` passed. The build also passed with Supabase configuration blanked. `npm test` passed nine cases and skipped the live-only case. `PLAYWRIGHT_BROWSERS_PATH=/tmp/handoff-chromium DRILL_TEST_PORT=4197 npm run test:e2e` passed all 11 Chromium cases in 42.7 seconds, including the injected lost response. |
+| Local Supabase | `npm run setup:local` passed through the Podman socket. `DRILL_TEST_BACKEND=supabase npm test` passed all 10 cases. `DRILL_TEST_BACKEND=supabase PLAYWRIGHT_BROWSERS_PATH=/tmp/handoff-chromium DRILL_TEST_PORT=4198 npm run test:e2e` passed 10 Chromium cases in 28.8 seconds and skipped the demo-only endpoint fault. The run exercised Realtime, local verification, source links, and evening scoring. |
+
+All relative file links in the README, evidence pack, plan, and facilitator guide resolved. Earlier local command results without retained raw logs remain labeled as reported results. The release page carries the public PR and CI references.

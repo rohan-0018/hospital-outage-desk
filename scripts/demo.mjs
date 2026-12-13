@@ -45,6 +45,7 @@ export async function asUser(db, user, run) {
 const operations = {
   new_drill: [''],
   start_seeded_drill: [''],
+  start_evening_handoff: [''],
   add_outage_pair: ['$1,$2,$3,$4,$5,$6', 'd', 'parent', 'service', 'category', 'place', 'note'],
   make_invite: ['$1,$2,$3', 'd', 'staff_role', 'place'],
   accept_invite: ['$1', 'token'],

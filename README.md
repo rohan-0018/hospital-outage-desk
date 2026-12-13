@@ -12,9 +12,9 @@ This solo Build with Codex prototype gives **Briar Lantern Hospital**, a fiction
 
 ## Challenge release
 
-The Docker-free source release is tagged `v0.1.1`. From a Git clone, run `git switch --detach v0.1.1` and follow the quick start. From the release page, download and extract the source archive, then run the same commands in the extracted directory.
+Use the [v0.2.0 Docker-free source release](https://github.com/rohan-0018/hospital-outage-desk/releases/tag/v0.2.0) for the Shift handoff and evening drill. From a Git clone, run `git switch --detach v0.2.0` and follow the quick start. From the release page, download and extract the source archive, then run the same commands in the extracted directory.
 
-[GitHub release](https://github.com/rohan-0018/hospital-outage-desk/releases/tag/v0.1.1) · [Evidence pack](docs/evidence.md)
+[Earlier v0.1.1 release](https://github.com/rohan-0018/hospital-outage-desk/releases/tag/v0.1.1) · [Evidence pack](docs/evidence.md)
 
 ## Quick start and demo access
 
@@ -29,16 +29,21 @@ Open the local URL printed by Vite, usually `http://127.0.0.1:5173`. Choose **St
 
 Use **Invite drill staff** to generate a responder or location-specific staff link. Open it in a separate browser profile or private window and select **Accept invitation**. Use a fresh private session for each role if your browser shares storage across private windows. Links expire after 15 minutes and can be used once. Drills expire after 24 hours.
 
+## Evening shift handoff
+
+Choose **Evening shift handoff**, read the task, and select **Start timer** when ready. Use Shift handoff and the linked records to enter each unresolved service, location, assigned responder, and next action. **Submit handoff** stops the timer and reveals the score and answer key. **New evening drill** starts a fresh attempt with the same fictional checkpoint. The [manual baseline guide](docs/understand.md#comparable-evening-handoff-baseline) provides a packet and scoring instructions for facilitators.
+
 ## 90-second walkthrough
 
-For the timed walkthrough, start the seeded drill and prepare three views in separate browser sessions. Open the coordinator desk, accept a responder invitation, and accept a **Ward staff → Lab** invitation. Keep each view open.
+Before the 90 seconds, choose **Start seeded drill**. Invite a responder and **Ward staff → Lab** into separate browser sessions. Assign the Lab network and Pharmacy lift to the responder. In the responder session, acknowledge both assignments and mark both repairs ready with a note. Keep the coordinator and Lab sessions open.
 
 | Time | What to show |
 | --- | --- |
-| 0–20 s | On the coordinator dashboard, open **Lab network**. Show that it shares **Morning service interruption** with **Pharmacy lift**, which is also unresolved. Assign both services to the same responder, entering an assignment note for each. |
-| 20–45 s | In the responder view, acknowledge each assignment with a note, then enter a second note and choose **Mark repair ready** for each. Point out **Awaiting ward verification** on both rows. |
-| 45–65 s | In the Lab view, open **Lab network** and enter a fictional local check such as “The lab terminal can reach the scheduling service.” Choose **Confirm local recovery**. |
-| 65–90 s | Back at the desk, show that the lab is verified and the pharmacy lift is still unresolved. In **Ask the outage desk**, ask **What is still down?** Open the pharmacy lift’s **Source update** to show the timestamped repair update. |
+| 0–25 s | Open **Shift handoff** as coordinator. Show the two unresolved rows, their locations and assigned responder, and the next actor on each row. Both repairs are ready for local verification. |
+| 25–55 s | In the second browser, open **Lab network** as Lab staff. Enter “The lab terminal can reach the scheduling service” and choose **Confirm local recovery**. Return to the coordinator view and observe Lab network leave the unresolved list without a reload. |
+| 55–90 s | In **Ask the outage desk**, ask **Who needs to act next on the pharmacy lift, and why?** The answer identifies Pharmacy staff for the local check. Select **Source update** to open the responder’s timestamped repair-ready note. |
+
+For the separate scored exercise, choose **Evening shift handoff** from the desk or launch screen.
 
 ## Architecture
 
@@ -63,9 +68,9 @@ For a hosted instance, apply the migrations, enable anonymous sign-ins, configur
 
 ## Chatbot behavior
 
-The assistant is read-only. Each question fetches the same authorized snapshot used by the dashboard. TypeScript rules answer questions about unresolved services, ownership, and local verification. Try **Who owns the pharmacy lift repair?** or **Which repairs are waiting for ward verification?**
+The assistant is read-only. Each question fetches the authorized snapshot used by the dashboard and uses the Shift handoff rules to identify the next action. Try **What changed since 2 pm?**, **Which open items have no assigned responder?**, or **Who needs to act next on the pharmacy lift, and why?**
 
-Answers cite the linked service and timestamped source update when available. The assistant flags missing or ambiguous evidence. It withdraws an answer if the authorized records change. The demo uses no model service or API key.
+A time without a date uses the drill’s start date in the browser’s timezone. The answer shows the interval after the cutoff through the server read time. Each result links to its service and, when available, its timestamped update. Ask **Show the evidence behind that answer** to see who recorded the cited updates. The assistant asks for a location when a service reference is ambiguous and withdraws answers when the visible records change. The demo uses no model service or API key.
 
 ## Tests
 

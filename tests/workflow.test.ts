@@ -67,6 +67,7 @@ test('seeded pairs share an incident and reject duplicates and foreign drill ref
   const { id } = (await sql(coordinator, 'select start_seeded_drill() as id')).rows[0];
   const { id: otherDrill } = (await sql(other, 'select new_drill() as id')).rows[0];
   const { result } = (await sql(coordinator, 'select drill_snapshot($1) as result', [id])).rows[0];
+  expect(Date.parse(result.drill_started_at)).toBeLessThanOrEqual(Date.parse(result.read_at));
   expect(result.incidents).toHaveLength(1);
   expect(result.pairs.map(pair => [pair.service, pair.location])).toEqual([
     ['Lab network', 'Lab'], ['Pharmacy lift', 'Pharmacy'],
@@ -112,6 +113,15 @@ test('concurrent updates and duplicate verification produce one committed event 
   expect(events.map(event => event.revision)).toEqual([6, 5, 4, 3, 2, 1]);
   expect(events.filter(event => event.action === 'update').map(event => event.note)).toEqual([notes[winner]]);
   expect(events.filter(event => event.action === 'pass')).toHaveLength(1);
+
+  await change(coordinator, 6, 'reopen', 'The lab terminal lost its connection again');
+  await expect(change(ward, 5, 'pass', 'Delayed first check')).rejects.toThrow(/Record changed/);
+  await change(responder, 7, 'ready', 'Ready for a new local check');
+  await expect(change(ward, 5, 'pass', 'Delayed first check')).rejects.toThrow(/Record changed/);
+  const { rows: [{ result: reopened }] } = await sql(coordinator, 'select drill_snapshot($1) as result', [drill]);
+  expect(reopened.pairs.find(pair => pair.id === item))
+    .toMatchObject({ status: 'Awaiting ward verification', revision: 8 });
+  expect(reopened.events.filter(event => event.pair_id === item && event.action === 'pass')).toHaveLength(1);
 });
 
 test('persistent demo reload retains outage history and identity isolation', async () => {
@@ -200,9 +210,44 @@ test.skipIf(process.env.DRILL_TEST_BACKEND !== 'supabase')('live Supabase accept
       change(ward.client, 5, 'pass', 'Local test succeeded'),
     ]);
     const state = await read();
+    expect(Date.parse(state.drill_started_at)).toBeLessThanOrEqual(Date.parse(state.read_at));
     expect(state.pairs.map(pair => [pair.location, pair.status])).toEqual([['Lab', 'Verified'], ['Pharmacy', 'Reported']]);
     expect(state.events.filter(event => event.pair_id === item && event.action === 'pass')).toHaveLength(1);
+    await change(coordinator.client, 6, 'reopen', 'Lost local connectivity again');
+    await expect(change(ward.client, 5, 'pass', 'Delayed first check')).rejects.toThrow(/Record changed/);
+    await change(responder.client, 7, 'ready', 'Ready for another local check');
+    await expect(change(ward.client, 5, 'pass', 'Delayed first check')).rejects.toThrow(/Record changed/);
+    expect((await read()).pairs.find(pair => pair.id === item))
+      .toMatchObject({ status: 'Awaiting ward verification', revision: 8 });
   } finally {
     await Promise.all(clients.map(client => client.auth.signOut({ scope: 'local' })));
   }
 }, 30000);
+
+test('evening handoff seeds four repeatable statuses in independent drills', async () => {
+  const first = randomUUID();
+  const second = randomUUID();
+  const sql = (user: string, query: string, args: unknown[] = []) => asUser(db, user, tx => tx.query(query, args));
+  const start = async (user: string) => (await sql(user, 'select start_evening_handoff() as id')).rows[0].id;
+  const read = async (user: string, id: string) =>
+    (await sql(user, 'select drill_snapshot($1) as snapshot', [id])).rows[0].snapshot;
+  const firstDrill = await start(first);
+  const secondDrill = await start(second);
+  expect(firstDrill).not.toBe(secondDrill);
+  expect(await read(second, firstDrill)).toBeNull();
+  expect(await read(first, secondDrill)).toBeNull();
+  for (const view of [await read(first, firstDrill), await read(second, secondDrill)]) {
+    expect(view.scenario).toBe('evening_handoff');
+    expect(view.pairs.map(({ service, status }) => [service, status])).toEqual([
+      ['Bedside phones', 'Reported'], ['Lab network', 'Verified'],
+      ['Pharmacy lift', 'Awaiting ward verification'], ['Scheduling terminals', 'In progress'],
+    ]);
+    const old = view.pairs[0];
+    expect(old.owner).toBeNull();
+    expect(Date.parse(view.drill_started_at) - Date.parse(view.events.find(event => event.pair_id === old.id).recorded_at))
+      .toBeGreaterThan(3 * 60 * 60 * 1000);
+    const lab = view.pairs[1];
+    expect(view.events.filter(event => event.pair_id === lab.id).map(({ action }) => action))
+      .toEqual(['pass', 'ready', 'acknowledge', 'assign', 'report']);
+  }
+});

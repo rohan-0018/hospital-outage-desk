@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
-    "test": "vitest run tests/workflow.test.ts",
+    "test": "vitest run tests/*.test.ts",
     "test:e2e": "playwright test",
     "demo": "vite --mode demo --host 127.0.0.1",
     "setup:local": "node scripts/setup-local.mjs"

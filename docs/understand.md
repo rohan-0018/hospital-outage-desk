@@ -71,3 +71,39 @@ Elapsed time or timeout: __________
 Use the fictional **Morning service interruption** drill. Assign both the Lab network and Pharmacy lift to one responder, and have the responder mark both repairs ready. Sign in as Lab staff in a separate browser session and confirm the lab network only. The coordinator should still see the pharmacy lift open and awaiting ward verification. Ask **What is still down?** and check that the answer opens the pharmacy lift and its latest repair update.
 
 This is the requested functional acceptance scenario. The interview observations and timed facilitation drill remain pending. See the [browser regression](../tests/recovery.spec.ts) for the automated check and the [evidence log](evidence.md) for its results.
+
+## Comparable evening handoff baseline
+
+Use a fresh run for each participant. Give the participant the task and the message packet below for the manual run. Keep the facilitator key separate. Use paper or the participant’s usual manual tool and withhold the app during that run. For the app run, open **Evening shift handoff** in a fresh browser session and have the participant select **Start timer**. Run the same task in both conditions. A refresh resets an in-progress app attempt, so keep the attempt in one tab.
+
+**Participant task.** Identify every unresolved service at the evening checkpoint. Submit one row per service and location, with the assigned responder or “Unassigned” and the next action.
+
+For a comparable manual response sheet, use four columns for service, location, assigned responder, and next action. Provide the same next-action choices as the app: Assign responder, Acknowledge assignment, Continue repair and post an update, Check local recovery, and No action pending.
+
+**Manual message packet.** All times are relative to the evening checkpoint and all data is fictional.
+
+| Time before checkpoint | Source | Message |
+| --- | --- | --- |
+| 4 hours | Alder Ward | Bedside phones cannot dial out. |
+| 30 minutes | Birch Ward | Scheduling terminals cannot open the schedule. |
+| 30 minutes | Pharmacy | Pharmacy lift is unavailable. |
+| 30 minutes | Lab | Lab network cannot reach the scheduling service from the terminals. |
+| 25 minutes | Desk coordinator | Assigned Scheduling terminals and Lab network to Responder A and Pharmacy lift to Responder B. |
+| 23 minutes | Responder A and Responder B | Accepted the assignments. |
+| 8 minutes | Responder A | Still tracing the scheduling terminal connection fault. Network repair is ready. Lab staff should check a local terminal. |
+| 8 minutes | Responder B | Repair is ready. Pharmacy staff should check local lift service. |
+| 4 minutes | Lab staff | Opened the schedule successfully on a local terminal. |
+
+Once the participant is ready, hand them the packet and start the manual stopwatch. Stop on submission. In the app, the buttons start and stop the timer. Give no feedback until submission. Record whether the manual or app run came first. If comparing both with the same participant, alternate the order across participants and record possible recall of the fixture. Use five minutes as a comparison target and record actual elapsed time for completed attempts.
+
+### Evening facilitator key
+
+| Service | Location | Owner | Next action |
+| --- | --- | --- | --- |
+| Bedside phones | Alder Ward | Unassigned | Assign responder |
+| Scheduling terminals | Birch Ward | Responder A | Continue repair and post an update |
+| Pharmacy lift | Pharmacy | Responder B | Check local recovery |
+
+Match by service and location. A missing pair is a missed item. Count each unmatched or duplicate response row as an extra, including Lab network, which is verified. Use the first response for a matching pair and score its owner and next action independently. Accept equivalent wording in the manual baseline. Record elapsed time, missed and extra items, correct owners out of three, and correct next actions out of three.
+
+**Participant results** remain pending for both methods. For actual sessions record an anonymized participant identifier, date, method and order, elapsed time, missed items, extra items, correct owners, and correct next actions. Automated results belong in the evidence log.

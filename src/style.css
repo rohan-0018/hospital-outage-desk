@@ -59,3 +59,33 @@ button:disabled { opacity: .5; cursor: default; }
 .filter-summary { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; padding: 0 1.25rem .75rem; }
 .filter-summary p { margin: 0; }
 button[aria-disabled="true"] { opacity: .5; cursor: default; }
+
+.desk-views { justify-content: flex-start; }
+.desk-views button[aria-pressed="true"] { background: #103441; border-color: #103441; color: #fff; }
+.handoff-controls { display: flex; align-items: end; flex-wrap: wrap; gap: .75rem 1.25rem; padding: 0 1.25rem 1rem; }
+.handoff-controls label { width: min(100%, 19rem); }
+.handoff-controls p { margin: 0; color: #496371; }
+.handoff .pair-list li { grid-template-columns: 1.1fr 1fr 1.2fr 1.5fr; gap: .85rem; }
+.handoff-label { display: block; font-size: .875rem; color: #496371; margin-bottom: .25rem; }
+.handoff .badge { margin-top: .25rem; }
+.handoff-note { white-space: pre-wrap; }
+@media (max-width: 780px) {
+  .handoff .pair-list li { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 500px) {
+  .handoff .pair-list li { grid-template-columns: 1fr; }
+}
+
+.sync-status { line-height: 1.35; }
+.top .sync-status small { opacity: 1; }
+.draft-review { border-left: 3px solid #9b6a17; background: #fff6dc; padding: .75rem 1rem; margin: 1rem 0; overflow-wrap: anywhere; }
+.draft-review p { margin: 0 0 .5rem; }
+.draft-review ul { padding-left: 1.25rem; }
+
+.handoff-entry { display: grid; gap: .75rem; margin: 0; padding: .75rem; min-width: 0; border: 1px solid #d0dfe4; border-radius: .5rem; }
+.handoff-entry legend { font-weight: 650; padding: 0 .25rem; }
+.evening-verified summary { padding: .9rem 1.25rem; cursor: pointer; font-weight: 650; }
+
+.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.selected-incident, .detail-head p { overflow-wrap: anywhere; }
+.detail-head > div { min-width: 0; }
