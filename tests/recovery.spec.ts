@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 async function invite(desk: Page, staff: Page, role: 'responder' | 'ward', place?: string) {
   await desk.getByLabel('Staff role').selectOption(role);
@@ -9,6 +9,14 @@ async function invite(desk: Page, staff: Page, role: 'responder' | 'ward', place
   await staff.goto(await link.inputValue());
   await staff.getByRole('button', { name: 'Accept invitation' }).click();
   await expect(staff.getByText('Connected', { exact: true })).toBeVisible();
+}
+
+async function tabTo(page: Page, target: Locator) {
+  for (let count = 0; count < 35; count++) {
+    if (await target.evaluate(element => element === document.activeElement)) return;
+    await page.keyboard.press('Tab');
+  }
+  await expect(target).toBeFocused();
 }
 
 async function ready(desk: Page, staff: Page, service: string) {
@@ -70,11 +78,21 @@ test('reports, assigns, repairs and verifies through a second browser', async ({
   const wardSession = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const ward = await wardSession.newPage();
   await invite(desk, ward, 'ward', 'Lab');
-  await ward.getByRole('link', { name: 'Lab network' }).click();
-  await ward.getByLabel('Local check or reason').fill('Opened the fictional lab schedule on the local terminal.');
-  await ward.getByRole('button', { name: 'Confirm local recovery' }).click();
+  await tabTo(ward, ward.getByRole('link', { name: 'Lab network', exact: true }));
+  await ward.keyboard.press('Enter');
+  const wardDetail = ward.getByRole('region', { name: 'Incident detail' });
+  await expect(wardDetail).toBeFocused();
+  const check = wardDetail.getByRole('textbox', { name: 'Local check or reason' });
+  await tabTo(ward, check);
+  await ward.keyboard.type('Opened the fictional lab schedule on the local terminal.');
+  const confirm = wardDetail.getByRole('button', { name: 'Confirm local recovery' });
+  await tabTo(ward, confirm);
+  await ward.keyboard.press('Enter');
   await expect(desk.getByText('No unresolved services in your view.')).toBeVisible();
   await expect(desk.getByRole('region', { name: 'Incident detail' })).toContainText('Opened the fictional lab schedule');
+  await expect(wardDetail).toBeFocused();
+  await expect(wardDetail.locator('.timeline li').first()).toContainText(/Recorded .*GMT/);
+  if (process.env.OUTAGE_REVIEW_CAPTURE) await wardDetail.screenshot({ path: '/tmp/outage-review-verification.png' });
   if (process.env.DRILL_TEST_BACKEND === 'supabase') expect(refreshes).toBeGreaterThan(0);
   await wardSession.close();
 });
@@ -136,6 +154,11 @@ test('two browsers keep the lift unresolved after lab recovery and catch up afte
     has: page.getByRole('heading', { name: 'Unresolved services' }),
   });
   const open = openServices(desk);
+  await open.getByRole('link', { name: 'Lab network', exact: true }).click();
+  await expect(detail.getByRole('heading', { name: 'Lab network · Lab' })).toBeVisible();
+  const liveDraft = detail.getByRole('textbox', { name: 'Update note' });
+  await liveDraft.fill('Coordinator draft while awaiting the local check.');
+  await expect(liveDraft).toBeFocused();
   await ward.getByRole('link', { name: 'Lab network', exact: true }).click();
   await ward.getByLabel('Local check or reason').fill('The fictional local terminal connects.');
   await ward.getByRole('button', { name: 'Confirm local recovery' }).evaluate(button => {
@@ -144,6 +167,11 @@ test('two browsers keep the lift unresolved after lab recovery and catch up afte
   });
   await expect(ward.getByText('No unresolved services in your view.')).toBeVisible();
   await expect(ward.locator('.timeline li').filter({ hasText: 'The fictional local terminal connects.' })).toHaveCount(1);
+  await expect(detail.getByText('Record changed while you were editing.')).toBeVisible();
+  await expect(liveDraft).toHaveValue('Coordinator draft while awaiting the local check.');
+  await expect(liveDraft).toBeFocused();
+  await liveDraft.clear();
+  await detail.getByRole('button', { name: 'Use current record' }).click();
 
   for (const coordinator of [desk, mirror]) {
     const list = openServices(coordinator);
@@ -189,7 +217,9 @@ test('two browsers keep the lift unresolved after lab recovery and catch up afte
   await mirror.getByRole('link', { name: 'Lab network', exact: true }).click();
   await expect(mirrorDetail.getByRole('button', { name: 'Reopen outage' })).toBeEnabled();
   const draft = 'Draft reopening note from the coordinator.';
-  await mirrorDetail.getByLabel('Update note').fill(draft);
+  const draftField = mirrorDetail.getByLabel('Update note');
+  await draftField.fill(draft);
+  await expect(draftField).toBeFocused();
   await wardContext.setOffline(true);
   await expect(mirror.getByRole('banner').getByText('Disconnected · data may be stale')).toBeVisible();
   const detailSync = mirrorDetail.getByRole('group', { name: 'Connection and refresh' });
@@ -212,8 +242,11 @@ test('two browsers keep the lift unresolved after lab recovery and catch up afte
 
   await wardContext.setOffline(false);
   await expect(mirror.getByRole('banner').getByText('Connected', { exact: true })).toBeVisible();
-  await expect(mirrorDetail.getByLabel('Update note')).toHaveValue(draft);
+  await expect(draftField).toHaveValue(draft);
+  await expect(draftField).toBeFocused();
   await expect(mirrorDetail.getByText('Record changed while you were editing.')).toBeVisible();
+  await expect(mirror.getByRole('banner').locator('.sync-status [role=status]')).toHaveCount(1);
+  await expect(detailSync.locator('[role=status]')).toHaveCount(0);
   await expect(mirrorDetail.getByRole('button', { name: 'Assign responder' })).toBeDisabled();
   await expect(mirrorDetail.getByText('Previous status: Verified')).toBeVisible();
   await expect(mirrorDetail.getByText('Current status: In progress')).toBeVisible();
@@ -221,6 +254,7 @@ test('two browsers keep the lift unresolved after lab recovery and catch up afte
   await expect(detailSync).toContainText('Connected');
   await expect(detailSync.locator('time')).not.toHaveAttribute('datetime', beforeReconnect!);
   await mirrorDetail.getByRole('button', { name: 'Use current record' }).click();
+  await expect(draftField).toBeFocused();
   await expect(mirrorDetail.getByRole('button', { name: 'Assign responder' })).toBeEnabled();
   await expect(mirrorDetail.getByLabel('Update note')).toHaveValue(draft);
   await expect(mirrorDetail.getByText('Record changed while you were editing.')).toHaveCount(0);
@@ -352,7 +386,7 @@ test('filter preserves the unresolved total and keyboard reporting works at 320p
   await expect(page.locator('select[name=parent]')).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.getByLabel('Incident title')).toBeFocused();
-  await page.keyboard.type('Fictional mobile report');
+  await page.keyboard.type('Fictional mobile report ' + 'W'.repeat(90));
   await page.keyboard.press('Tab');
   await expect(page.getByLabel('Service', { exact: true })).toBeFocused();
   await page.keyboard.type('Lab phones');
@@ -369,6 +403,15 @@ test('filter preserves the unresolved total and keyboard reporting works at 320p
   await page.keyboard.press('Enter');
   await expect(unresolved.getByRole('link', { name: 'Lab phones', exact: true })).toBeVisible();
   await expect(toggle).toBeFocused();
+  await page.keyboard.press('Enter');
+  const report = page.getByRole('region', { name: 'Report an outage' });
+  const incident = report.getByRole('combobox', { name: 'Incident', exact: true });
+  await expect(incident).toBeVisible();
+  await incident.selectOption({ label: 'Fictional mobile report ' + 'W'.repeat(90) });
+  await expect(incident).toHaveAccessibleDescription('Adding to Fictional mobile report ' + 'W'.repeat(90));
+  await expect(report.locator('.selected-incident')).toBeVisible();
+  if (process.env.OUTAGE_REVIEW_CAPTURE) await report.screenshot({ path: '/tmp/outage-review-phone-after.png' });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
 test('Shift handoff keeps older outages and identifies the next actor after partial recovery', async ({ page: desk, browser }) => {
@@ -414,12 +457,25 @@ test('Shift handoff keeps older outages and identifies the next actor after part
     await expect(rows).toHaveCount(3);
     await expect(lab).toContainText('Needed from Lab staff');
     await expect(lift).toContainText('Awaiting ward verification');
+    const labLink = lab.getByRole('link', { name: 'Lab network', exact: true });
+    await labLink.focus();
+    await expect(labLink).toBeFocused();
 
     await ward.getByRole('link', { name: 'Lab network', exact: true }).click();
     await ward.getByLabel('Local check or reason').fill('The local terminal reaches the lab schedule.');
     await ward.getByRole('button', { name: 'Confirm local recovery' }).click();
     await expect(rows).toHaveCount(2);
     await expect(lab).toHaveCount(0);
+    await expect(queue.getByRole('heading')).toBeFocused();
+    await expect(queue.getByRole('status')).toContainText('Handoff updated. 2 unresolved services.');
+    await expect(queue.getByRole('status')).toContainText('Lab network at Lab is Verified.');
+    await expect(queue.getByLabel('Changed since')).toHaveAccessibleDescription(/Cutoff timezone/);
+    await expect(lift.locator('time')).toContainText(/GMT/);
+    if (process.env.OUTAGE_REVIEW_CAPTURE) {
+      await desk.emulateMedia({ forcedColors: 'active' });
+      await queue.screenshot({ path: '/tmp/outage-review-handoff.png' });
+      await desk.emulateMedia({ forcedColors: 'none' });
+    }
     await expect(lift.getByText(/^Responder [0-9a-f]{8}$/, { exact: true })).toBeVisible();
     await expect(lift).toContainText('Check local recovery');
     await expect(lift).toContainText('Needed from Pharmacy staff');

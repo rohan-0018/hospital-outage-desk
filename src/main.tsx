@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   categories, formatTime, latest, localDemo, locations, ownerName, Rejected, request, watch,
@@ -18,9 +18,9 @@ type Submit = (operation: string, args: Record<string, unknown>) => Promise<bool
 
 type ConnectionInfo = { live: boolean; lastSync: string };
 
-function ConnectionStatus({ live, lastSync }: ConnectionInfo) {
+function ConnectionStatus({ live, lastSync, announce = false }: ConnectionInfo & { announce?: boolean }) {
   return <div className="sync-status" role="group" aria-label="Connection and refresh">
-    <span className={live ? 'connection online' : 'connection'} role="status">{live ? 'Connected' : 'Disconnected · data may be stale'}</span>
+    <span className={live ? 'connection online' : 'connection'} role={announce ? 'status' : undefined}>{live ? 'Connected' : 'Disconnected · data may be stale'}</span>
     <small>Last successful refresh {lastSync ? <time dateTime={lastSync}>{formatTime(lastSync)}</time> : 'pending'}</small>
   </div>;
 }
@@ -38,6 +38,7 @@ function App() {
   const [selected, setSelected] = useState(location.hash.slice(1).split('/')[0]);
   const refreshRef = useRef<() => void>(() => {});
   const busy = useRef(false);
+  const refreshFocus = useRef<{ control: Element; region: HTMLElement } | null>(null);
   const reportToggle = useRef<HTMLButtonElement>(null);
   const filterInput = useRef<HTMLInputElement>(null);
 
@@ -101,6 +102,9 @@ function App() {
       try {
         const result = await request<Snapshot>('snapshot', { drill });
         if (!active || atStart !== version) return;
+        const control = document.activeElement;
+        const region = control?.closest<HTMLElement>('[data-refresh-focus]');
+        refreshFocus.current = control && region ? { control, region } : null;
         setSnapshot(result);
         setLastSync(new Date().toISOString());
         setLive(connected && navigator.onLine);
@@ -148,6 +152,16 @@ function App() {
       window.removeEventListener('online', refresh);
     };
   }, [drill]);
+
+  useLayoutEffect(() => {
+    const lost = refreshFocus.current;
+    refreshFocus.current = null;
+    if (!lost || document.activeElement !== document.body || lost.control.isConnected) return;
+    const target = lost.region.isConnected
+      ? lost.region.querySelector<HTMLElement>('[data-focus-fallback]') ?? lost.region
+      : document.querySelector<HTMLElement>('main h1');
+    target?.focus();
+  }, [snapshot]);
 
   const submit: Submit = async (operation, args) => {
     if (busy.current) return false;
@@ -205,7 +219,7 @@ function App() {
       <a className="brand" href={drill ? '?drill=' + drill : '/'}><span className="mark" aria-hidden="true">+</span><span>Outage Desk<small>Briar Lantern Hospital</small></span></a>
       {drill && <div className="identity">
         {snapshot && <span>{snapshot.member.label}</span>}
-        <ConnectionStatus live={live} lastSync={lastSync} />
+        <ConnectionStatus live={live} lastSync={lastSync} announce />
       </div>}
     </div></header>
     <main>
@@ -221,7 +235,7 @@ function App() {
         </div>
       </section> : snapshot?.scenario === 'evening_handoff' ? <>
         <div className="page-head">
-          <h1>Evening shift handoff</h1>
+          <h1 tabIndex={-1}>Evening shift handoff</h1>
           <div className="button-row">
             <button disabled={pending} onClick={() => start('start_evening_handoff')}>New evening drill</button>
             <button disabled={pending} onClick={() => start('start_seeded_drill')}>Start seeded drill</button>
@@ -243,7 +257,7 @@ function App() {
         </EveningHandoff>
       </> : <>
         <div className="page-head">
-          <div><h1>{showHandoff ? 'Shift handoff' : role === 'coordinator' ? 'Coordinator dashboard' : role === 'ward' ? 'Ward verification' : role === 'responder' ? 'Repair assignments' : 'Outage handoff'}</h1>
+          <div><h1 tabIndex={-1}>{showHandoff ? 'Shift handoff' : role === 'coordinator' ? 'Coordinator dashboard' : role === 'ward' ? 'Ward verification' : role === 'responder' ? 'Repair assignments' : 'Outage handoff'}</h1>
           </div>
           <div className="button-row">
             {(role === 'ward' || role === 'coordinator') && <button className="primary" ref={reportToggle} aria-expanded={reporting} aria-controls={reporting ? "outage-report" : undefined} aria-disabled={pending} onClick={() => {
@@ -268,13 +282,13 @@ function App() {
           {showHandoff ? <ShiftHandoff snapshot={snapshot} /> : <>
             <label className="filter">Filter services<input ref={filterInput} type="search" value={filter} onChange={event => setFilter(event.target.value)}
               placeholder="Service, location, status, or owner" /></label>
-            <section className="panel list"><h2>Unresolved services <span>{openTotal}</span></h2>
+            <section className="panel list" data-refresh-focus><h2 tabIndex={-1} data-focus-fallback>Unresolved services <span>{openTotal}</span></h2>
               {filtering && <div className="filter-summary"><p>Showing {open.length} of {openTotal} unresolved services</p>
                 <button onClick={() => { setFilter(''); filterInput.current?.focus(); }}>Clear filter</button></div>}
               <PairList pairs={open} snapshot={snapshot} empty={filtering && openTotal
                 ? 'No unresolved services match this filter.' : 'No unresolved services in your view.'} />
             </section>
-            <section className="panel list"><h2>Verified recovery <span>{verified.length}</span></h2>
+            <section className="panel list" data-refresh-focus><h2 tabIndex={-1} data-focus-fallback>Verified recovery <span>{verified.length}</span></h2>
               <PairList pairs={verified} snapshot={snapshot} empty="No verified recoveries in your view." />
             </section>
           </>}
@@ -294,7 +308,7 @@ function PairList({ pairs, snapshot, empty }: { pairs: Pair[]; snapshot: Snapsho
     return <li key={pair.id}>
       <div><a href={'#' + pair.id}>{pair.service}</a><small>{pair.location}</small></div>
       <div><span className={'badge ' + (pair.status === 'Verified' ? 'verified' : pair.status === 'Awaiting ward verification' ? 'waiting' : '')}>{pair.status}</span><small>{ownerName(snapshot, pair)}</small></div>
-      <div>{event?.note ?? 'No update recorded'}{event && <small><time dateTime={event.recorded_at}>{formatTime(event.recorded_at)}</time></small>}</div>
+      <div>{event?.note ?? 'No update recorded'}{event && <small>Latest update <time dateTime={event.recorded_at}>{formatTime(event.recorded_at)}</time></small>}</div>
     </li>;
   })}</ul>;
 }
@@ -311,16 +325,18 @@ function Report({ snapshot, submit, disabled, pending, message, done }: {
     if (await (parent ? submit('add_outage_pair', { ...values, parent }) : submit('report_outage', { ...values, title }))) done();
   }
   const [parent, setParent] = useState('');
+  const incidentTitle = snapshot.incidents.find(incident => incident.id === parent)?.title;
   return <section className="panel form-panel" id="outage-report" aria-labelledby="outage-report-heading">
     <h2 id="outage-report-heading" ref={heading} tabIndex={-1}>Report an outage</h2>
     <form onSubmit={report}>
       <fieldset className="report-fields" disabled={pending}>
       {snapshot.member.role === 'coordinator' && snapshot.incidents.length > 0 && <label>Incident
-        <select name="parent" value={parent} onChange={event => setParent(event.target.value)}>
+        <select name="parent" aria-describedby={incidentTitle ? "selected-incident" : undefined} value={parent} onChange={event => setParent(event.target.value)}>
           <option value="">New incident</option>
           {snapshot.incidents.map(incident => <option key={incident.id} value={incident.id}>{incident.title}</option>)}
         </select>
       </label>}
+      {incidentTitle && <small className="selected-incident" id="selected-incident">Adding to {incidentTitle}</small>}
       {!parent && <label>Incident title<input name="title" required maxLength={120} /></label>}
       <label>Service<input name="service" required maxLength={100} /></label>
       <label>Category<select name="category">{categories.map(category => <option key={category}>{category}</option>)}</select></label>
@@ -341,6 +357,7 @@ function Detail({ pair, snapshot, submit, live, lastSync, pending, message, read
   pair: Pair; snapshot: Snapshot; submit: Submit; pending: boolean; message: string; readOnly?: boolean;
 }) {
   const [draftBase, setDraftBase] = useState<Pair>();
+  const noteField = useRef<HTMLTextAreaElement>(null);
   const [note, setNote] = useState('');
   const [assigned, setAssigned] = useState('');
   const disabled = !live || pending;
@@ -366,6 +383,9 @@ function Detail({ pair, snapshot, submit, live, lastSync, pending, message, read
     event.preventDefault();
     if (changed || disabled) return;
     const fields = new FormData(event.currentTarget, (event.nativeEvent as SubmitEvent).submitter);
+    const operation = fields.get('operation');
+    if (typeof operation !== 'string' || !actions.includes(operation) ||
+      (operation === 'assign' && !otherOwners.length)) return;
     const ok = await submit('change_pair', {
       item: pair.id, expected: draftBase?.revision ?? pair.revision, ...Object.fromEntries(fields),
     });
@@ -375,21 +395,25 @@ function Detail({ pair, snapshot, submit, live, lastSync, pending, message, read
       setDraftBase(undefined);
     }
   }
-  return <section className="panel form-panel" id={pair.id} tabIndex={-1} aria-label="Incident detail">
+  return <section className="panel form-panel" id={pair.id} tabIndex={-1} aria-label="Incident detail" data-refresh-focus>
     <div className="detail-head"><div><p>{incident?.title}</p><h2>{pair.service} · {pair.location}</h2></div><a href="#">Close detail</a></div>
     <ConnectionStatus live={live} lastSync={lastSync} />
-    {message && <p role="status" className="notice">{message}</p>}
+    {message && <p className="notice">{message}</p>}
     <p><strong>{pair.status}</strong> · {ownerName(snapshot, pair)}</p>
     <p className="incident-pairs">Affected services in your view {snapshot.pairs.filter(item => item.incident_id === pair.incident_id)
       .map(item => <a key={item.id} href={'#' + item.id} aria-current={item.id === pair.id ? 'true' : undefined}>{item.service} · {item.location}</a>)}</p>
+    <p className="visually-hidden" role="status">{changed ? 'Record updated. Review your draft before submitting.' : message}</p>
     {changed && <div className="draft-review">
-      <p role="status"><strong>Record changed while you were editing.</strong> Review the updates before using your draft.</p>
+      <p><strong>Record changed while you were editing.</strong> Review the updates before using your draft.</p>
       <p>Previous status: {draftBase.status}<br />Current status: {pair.status}</p>
       {draftBase.owner !== pair.owner && <p>Assigned responder changed from {ownerName(snapshot, draftBase)} to {ownerName(snapshot, pair)}.</p>}
       <ul>{history.filter(event => event.revision > draftBase.revision).map(event =>
         <li key={event.revision}><a href={'#' + pair.id + '/' + event.revision}>{event.status}</a> · {event.actor} · {event.note}</li>
       )}</ul>
-      <button type="button" disabled={disabled} onClick={() => setDraftBase(pair)}>Use current record</button>
+      <button type="button" disabled={disabled} onClick={() => {
+        setDraftBase(pair);
+        noteField.current?.focus();
+      }}>Use current record</button>
     </div>}
     {!readOnly && (actions.length > 0 || draftBase) && <form onSubmit={change}>
       {actions.includes('assign') && <label>Responder<select name="assigned" required value={responder} disabled={pending}
@@ -399,7 +423,7 @@ function Detail({ pair, snapshot, submit, live, lastSync, pending, message, read
       </select></label>}
       {actions.includes('assign') && !otherOwners.length && <p>Invite another responder to make an assignment.</p>}
       {!actions.length && <p>No actions are available for your role at the current status. You can still copy your draft.</p>}
-      <label>{role === 'ward' ? 'Local check or reason' : 'Update note'}<textarea name="note" required maxLength={1000}
+      <label>{role === 'ward' ? 'Local check or reason' : 'Update note'}<textarea ref={noteField} name="note" required maxLength={1000}
         value={note} readOnly={pending || !actions.length} onChange={event => {
           startDraft();
           if (!assigned && actions.includes('assign')) setAssigned(responder);
@@ -407,12 +431,12 @@ function Detail({ pair, snapshot, submit, live, lastSync, pending, message, read
         }} /></label>
       {actions.length > 0 && <div className="button-row">{actions.map(action =>
         <button className="primary" key={action} name="operation" value={action}
-          disabled={disabled || changed || (action === 'assign' && !otherOwners.length)}>{actionNames[action]}</button>
+          aria-disabled={Boolean(disabled || changed || (action === 'assign' && !otherOwners.length))}>{actionNames[action]}</button>
       )}</div>}
     </form>}
     <h3>Service history</h3>
     <ol className="timeline">{history.map(event =>
-      <li key={event.revision} id={pair.id + '/' + event.revision} tabIndex={-1}><strong>{event.status}</strong><p>{event.note}</p><small>{event.actor}{event.owner_label && ' · Owner: ' + event.owner_label} · <time dateTime={event.recorded_at}>{formatTime(event.recorded_at)}</time></small></li>
+      <li key={event.revision} id={pair.id + '/' + event.revision} tabIndex={-1}><strong>{event.status}</strong><p>{event.note}</p><small>{event.actor}{event.owner_label && ' · Owner: ' + event.owner_label} · Recorded <time dateTime={event.recorded_at}>{formatTime(event.recorded_at)}</time></small></li>
     )}</ol>
   </section>;
 }

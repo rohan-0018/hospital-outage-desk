@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { answer, evidenceQuestion, locationReply, type Answer } from './chat-answer';
-import { ownerName, request, type Snapshot } from './data';
+import { formatTime, localTimeZone, ownerName, request, type Snapshot } from './data';
 import { timestampValue } from './handoff-logic';
 
 const examples = [
@@ -11,16 +11,11 @@ const examples = [
   'Show the evidence behind that answer.',
 ];
 
-const timeFormat = new Intl.DateTimeFormat(undefined, {
-  year: 'numeric', month: 'short', day: 'numeric',
-  hour: 'numeric', minute: '2-digit', second: '2-digit', timeZoneName: 'shortOffset',
-});
-const timeZone = timeFormat.resolvedOptions().timeZone;
 const recordVersion = (snapshot: Snapshot) =>
   JSON.stringify(snapshot.pairs.map(pair => [pair.id, pair.revision]));
 
 function ChatTime({ value }: { value: string }) {
-  return <time dateTime={value}>{timeFormat.format(new Date(value))}</time>;
+  return <time dateTime={value}>{formatTime(value)}</time>;
 }
 
 type Response = { snapshot: Snapshot; question: string; asked: string; result: Answer };
@@ -66,15 +61,18 @@ export function Chat({ drill, live, current }: { drill: string; live: boolean; c
   const recordsChanged = response &&
     timestampValue(current.read_at) >= timestampValue(response.snapshot.read_at) &&
     recordVersion(response.snapshot) !== recordVersion(current);
-  return <section className="panel form-panel"><h2>Ask the outage desk</h2>
-    <p>Read-only answers from the incident records visible to you. Times without a date use the drill’s start date in {timeZone}.</p>
+  return <section className="panel form-panel" data-refresh-focus><h2 tabIndex={-1} data-focus-fallback>Ask the outage desk</h2>
+    <p>Read-only answers from the incident records visible to you. Times without a date use the drill’s start date in {localTimeZone}.</p>
     <div className="chat-examples">{examples.map(example =>
       <button key={example} type="button" onClick={() => setQuestion(example)}>{example}</button>)}</div>
     <form onSubmit={ask}>
       <label>Question<input value={question} onChange={event => setQuestion(event.target.value)} required maxLength={240} /></label>
       <button className="primary" disabled={!live || loading}>Ask</button>
     </form>
-    <div aria-live="polite">
+    <p className="visually-hidden" role="status">{loading ? 'Reading records.' :
+      error ? 'Answer unavailable.' : recordsChanged ? 'Answer expired.' :
+      response && live ? 'Answer ready.' : ''}</p>
+    <div>
       {loading && <p>Reading incident records…</p>}
       {!live && <p>Disconnected. Reconnect to read current incident records.</p>}
       {error && <p>{error}</p>}
@@ -82,7 +80,7 @@ export function Chat({ drill, live, current }: { drill: string; live: boolean; c
       {response && !recordsChanged && <div className="answer">
         <strong>{response.asked}</strong>
         <p>{response.result.text}</p>
-        <small>{live ? 'Records read' : 'Stale answer · records last read'} <ChatTime value={response.snapshot.read_at} /> · {timeZone}</small>
+        <small>{live ? 'Records read' : 'Stale answer · records last read'} <ChatTime value={response.snapshot.read_at} /> · {localTimeZone}</small>
         {response.result.range && <small>
           After <ChatTime value={response.result.range.start} /> through <ChatTime value={response.result.range.end} />
         </small>}

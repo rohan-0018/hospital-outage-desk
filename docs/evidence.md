@@ -234,6 +234,30 @@ Code and mobile keyboard review completed. Physical-device and screen-reader che
 
 [Chat invalidation and source links](../src/chat.tsx) · [Mobile keyboard regression](../tests/recovery.spec.ts) · Commit `0cc7909`
 
+### Review mobile reporting, keyboard verification, and live handoff
+
+| Field | Record |
+| --- | --- |
+| Date | 2026-12-14 |
+| Stage | Review |
+| Task | Complete the report, repair verification, and live handoff flows in Chromium and fix reproduced issues. |
+| Codex capability | Playwright keyboard and accessibility assertions, parallel browser sessions, screenshot inspection, viewport and forced-colors emulation. |
+| Actual model | not recorded |
+| Actual reasoning effort | not recorded |
+| Decision | Preserve focus on surviving controls and give focus a nearby destination when a live update removes the active control. Use concise polite announcements for connection and handoff changes. |
+| Commit or artifact | `Preserve focus during live outage updates` · [Browser regressions](../tests/recovery.spec.ts) |
+
+| Workflow or check | Before | After |
+| --- | --- | --- |
+| Report an outage at 320 CSS pixels | Report submitted with labeled controls and no page overflow. The native incident chooser truncated the long selected title. | The full title wraps beneath the chooser and is exposed as its accessible description. Reporting still completes and returns focus to the report toggle. [Before](evidence-images/mobile-report-before.png) · [After](evidence-images/mobile-report-after.png) |
+| Verify a Lab repair by keyboard | Tab and Enter reached the record and submitted the local result. Focus fell out of the detail when the verification button disappeared. | Chromium confirmed the verification and focus returned to the detail. History says when the event was recorded, with its UTC offset. |
+| Prepare a handoff during a second-browser update | The coordinator received the ward change. When the focused Lab row left the unresolved list, focus had no useful destination. The open detail also duplicated the connection live region. | On row removal, focus moves to the unresolved heading and one polite summary identifies the change. A live update to a record being edited retained the exact draft and textarea focus. The detail retains the connection text, and the banner announces changes. |
+| Status and time cues | Badge text already identified states without color. Row and history timestamps lacked consistent context and an offset. | The forced-colors handoff capture retained status, ownership, and change labels. Recorded time, last successful refresh, and the cutoff timezone have distinct labels. |
+
+Review methods were Chromium viewport emulation at 320 and 390 CSS pixels, screenshot inspection, forced-colors emulation, and targeted automated accessibility checks for accessible names and descriptions, focus, and live-region markup. Physical-device testing and human screen-reader testing remain pending.
+
+`npm ci --offline` and `npm run build` passed. `npm test` passed nine tests with the opt-in case skipped, and `DRILL_TEST_BACKEND=supabase npm test` passed all ten. The first post-fix Supabase run exposed a test that could type into the previous record while the hash navigation completed. The regression now waits for the selected Lab record before entering the draft. `DRILL_TEST_BACKEND=supabase PLAYWRIGHT_BROWSERS_PATH=/tmp/handoff-chromium DRILL_TEST_PORT=4198 npm run test:e2e` then passed ten Chromium cases in 17.9 seconds, with the demo-only dropped-submission test skipped. `PLAYWRIGHT_BROWSERS_PATH=/tmp/handoff-chromium DRILL_TEST_PORT=4197 npm run test:e2e` passed all eleven demo Chromium cases in 31.4 seconds.
+
 ### Review recovery accuracy and mobile reporting
 
 | Field | Record |

@@ -84,4 +84,9 @@ export function watch(drill: string, refresh: () => void, connection: (live: boo
   };
 }
 
-export const formatTime = (timestamp: string) => new Date(timestamp).toLocaleString([], { dateStyle: 'medium', timeStyle: 'medium' });
+const localTime = new Intl.DateTimeFormat(undefined, {
+  year: 'numeric', month: 'short', day: 'numeric',
+  hour: 'numeric', minute: '2-digit', second: '2-digit', timeZoneName: 'shortOffset',
+});
+export const formatTime = (timestamp: string) => localTime.format(new Date(timestamp));
+export const localTimeZone = localTime.resolvedOptions().timeZone;
