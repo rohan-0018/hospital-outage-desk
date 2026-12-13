@@ -168,6 +168,30 @@ Automated workflow, browser, and local Supabase checks ran. The manual handoff b
 - `PLAYWRIGHT_BROWSERS_PATH=/tmp/handoff-chromium DRILL_TEST_PORT=4197 npm run test:e2e` passed all eight Docker-free Chromium cases in 31.6 seconds. Chromium clarified which lift, accepted “At Pharmacy,” listed unassigned records, and distinguished an empty answer, a disconnected stale answer, and an injected read failure. After Lab verified the network, the chat named Pharmacy staff for the remaining lift check and opened its repair-ready timeline event. The changed-since answer showed the timezone and interval, and its Alder Ward lift citation opened the matching record and focused the exact event.
 - `DOCKER_HOST=unix:///tmp/hospital-handoff-podman.sock npx supabase migration up --local` applied the snapshot clock migration. `DRILL_TEST_BACKEND=supabase npm test` passed all nine cases. The snapshot function retained invoker permissions. `DRILL_TEST_BACKEND=supabase PLAYWRIGHT_BROWSERS_PATH=/tmp/handoff-chromium DRILL_TEST_PORT=4198 npm run test:e2e` passed seven cases in 17.9 seconds. The Lab role could not cite the Pharmacy record. The demo-only dropped-submission injection was skipped.
 
+### Evening shift handoff
+
+| Field | Record |
+| --- | --- |
+| Date | 2026-12-14 |
+| Stage | Test |
+| Task | Add the isolated evening fixture, timed handoff submission, and comparable manual baseline. |
+| Codex capability | PostgreSQL seeding, React form and scoring implementation, Vitest, and Chromium browser automation. |
+| Actual model | not recorded |
+| Actual reasoning effort | not recorded |
+| Decision | Use a fresh drill per visitor and score against the authorized snapshot at timer start. Reuse the handoff workflow to determine each expected next action. |
+| Commit or artifact | `Add timed evening shift handoff drill` · [Browser cases](../tests/evening-handoff.spec.ts) · [Facilitator guide](understand.md#comparable-evening-handoff-baseline) |
+
+#### Automated verification
+
+- `npm ci --offline`, `npm run build`, and `npm test` passed on Node.js 22.23.1. The default workflow suite passed nine tests with one opt-in Supabase test skipped. The seed check confirmed four records with repeatable states, a four-hour-old unassigned outage, a local verification event, and cross-drill isolation.
+- The first browser run exposed scoring that tried to trim a numeric draft row ID and two existing locators that also matched the new scenario button. Scoring now examines the four response fields, and those locators select the exact Shift handoff label.
+- `PLAYWRIGHT_BROWSERS_PATH=/tmp/handoff-chromium DRILL_TEST_PORT=4197 npm run test:e2e` passed all 11 Chromium cases in 43.3 seconds. The perfect handoff scored 0 missed, 0 extra, and 3 of 3 next actions. Omitting Pharmacy lift scored 1 missed, 0 extra, and 2 of 3 next actions. Adding verified Lab network scored 0 missed, 1 extra, and 3 of 3 next actions. The browser confirmed the key stayed hidden before submission, access from a separate visitor was denied, and the original seeded drill was still available.
+- `DOCKER_HOST=unix:///tmp/hospital-handoff-podman.sock npx supabase migration up --local` applied the evening migration. `DRILL_TEST_BACKEND=supabase npm test` passed all 10 tests. `DRILL_TEST_BACKEND=supabase PLAYWRIGHT_BROWSERS_PATH=/tmp/handoff-chromium DRILL_TEST_PORT=4198 npm run test:e2e` passed 10 Chromium tests in 33.5 seconds, including all three scoring cases. The demo-only dropped-submission test was skipped.
+
+#### Participant results
+
+- Manual baseline pending. App drill pending. No participant has completed either run in this evidence pack.
+
 ### Verify the live local Supabase stack
 
 | Field | Record |

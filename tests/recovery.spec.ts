@@ -402,7 +402,7 @@ test('Shift handoff keeps older outages and identifies the next actor after part
     await expect(ward.getByRole('button', { name: 'Shift handoff' })).toHaveCount(0);
 
     await desk.getByRole('link', { name: 'Close detail' }).click();
-    await desk.getByRole('button', { name: 'Shift handoff' }).click();
+    await desk.getByRole('button', { name: 'Shift handoff', exact: true }).click();
     await expect(desk.getByRole('heading', { name: 'Shift handoff' })).toBeVisible();
     await desk.getByLabel('Changed since').fill(cutoff);
     const queue = desk.getByRole('region', { name: 'Unresolved services' });
@@ -480,7 +480,7 @@ test('chat clarifies an ambiguous lift and cites timestamped changes', async ({ 
   await expect(response).toContainText('No matching repairs in your view are recorded as awaiting ward verification.');
   await expect(response.getByRole('listitem')).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Shift handoff' }).click();
+  await page.getByRole('button', { name: 'Shift handoff', exact: true }).click();
   await ask('What changed since 2000-01-01 00:00?');
   await expect(response.getByRole('listitem')).toHaveCount(3);
   await expect(response).toContainText('After');

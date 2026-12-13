@@ -29,6 +29,10 @@ Open the local URL printed by Vite, usually `http://127.0.0.1:5173`. Choose **St
 
 Use **Invite drill staff** to generate a responder or location-specific staff link. Open it in a separate browser profile or private window and select **Accept invitation**. Use a fresh private session for each role if your browser shares storage across private windows. Links expire after 15 minutes and can be used once. Drills expire after 24 hours.
 
+## Evening shift handoff
+
+Choose **Evening shift handoff**, read the task, and select **Start timer** when ready. Use Shift handoff and the linked records to enter each unresolved service, location, assigned responder, and next action. **Submit handoff** stops the timer and reveals the score and answer key. **New evening drill** starts a fresh attempt with the same fictional checkpoint. The [manual baseline guide](docs/understand.md#comparable-evening-handoff-baseline) provides a packet and scoring instructions for facilitators.
+
 ## 90-second walkthrough
 
 For the timed walkthrough, start the seeded drill and prepare three views in separate browser sessions. Open the coordinator desk, accept a responder invitation, and accept a **Ward staff → Lab** invitation. Keep each view open.

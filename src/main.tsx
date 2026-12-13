@@ -5,6 +5,7 @@ import {
   type Pair, type Snapshot,
 } from './data';
 import { Chat } from './chat';
+import { EveningHandoff } from './evening-handoff';
 import { ShiftHandoff } from './handoff';
 import './style.css';
 
@@ -58,7 +59,7 @@ function App() {
     reportToggle.current?.focus();
   }
 
-  async function start(seeded = false) {
+  async function start(operation = 'new_drill') {
     if (busy.current) return;
     busy.current = true;
     setPending(true);
@@ -66,7 +67,7 @@ function App() {
     try {
       enter(inviteToken && initialUrl.searchParams.has('invite')
         ? await request<string>('accept_invite', { token: inviteToken })
-        : await request<string>(seeded ? 'start_seeded_drill' : 'new_drill'));
+        : await request<string>(operation));
       initialUrl.searchParams.delete('invite');
     } catch (error) {
       setMessage(errorText(error));
@@ -212,10 +213,35 @@ function App() {
         <h1>{inviteToken ? 'Join the drill' : 'Hospital Outage Desk Coordination'}</h1>
         <p>{inviteToken ? 'Open the invited staff role for this fictional drill.' : 'Coordinate service outages and confirm recovery at each affected location.'}</p>
         <div className="button-row start-actions">
-          <button className="primary" disabled={pending} onClick={() => start(!inviteToken)}>{inviteToken ? 'Accept invitation' : 'Start seeded drill'}</button>
-          {!inviteToken && <button disabled={pending} onClick={() => start()}>Start a drill</button>}
+          <button className="primary" disabled={pending} onClick={() => start('start_seeded_drill')}>{inviteToken ? 'Accept invitation' : 'Start seeded drill'}</button>
+          {!inviteToken && <>
+            <button disabled={pending} onClick={() => start('start_evening_handoff')}>Evening shift handoff</button>
+            <button disabled={pending} onClick={() => start()}>Start a drill</button>
+          </>}
         </div>
-      </section> : <>
+      </section> : snapshot?.scenario === 'evening_handoff' ? <>
+        <div className="page-head">
+          <h1>Evening shift handoff</h1>
+          <div className="button-row">
+            <button disabled={pending} onClick={() => start('start_evening_handoff')}>New evening drill</button>
+            <button disabled={pending} onClick={() => start('start_seeded_drill')}>Start seeded drill</button>
+          </div>
+        </div>
+        {message && <p role="status" className="notice">{message}</p>}
+        <EveningHandoff key={drill} snapshot={snapshot} live={live}>{source => {
+          const record = source.pairs.find(item => item.id === selected);
+          return <>
+            {record && <Detail key={record.id} pair={record} snapshot={source} submit={submit} readOnly
+              live={live} lastSync={lastSync} pending={pending} message="" />}
+            {selected && !record && <p role="status">This record is unavailable to this viewer.</p>}
+            <details className="panel list evening-verified">
+              <summary>Verified recovery</summary>
+              <PairList pairs={source.pairs.filter(item => item.status === 'Verified')} snapshot={source} empty="No verified recoveries in your view." />
+            </details>
+          </>;
+        }}
+        </EveningHandoff>
+      </> : <>
         <div className="page-head">
           <div><h1>{showHandoff ? 'Shift handoff' : role === 'coordinator' ? 'Coordinator dashboard' : role === 'ward' ? 'Ward verification' : role === 'responder' ? 'Repair assignments' : 'Outage handoff'}</h1>
           </div>
@@ -225,6 +251,7 @@ function App() {
               if (reporting) closeReport();
               else { setMessage(''); setReporting(true); }
             }}>{reporting ? 'Close report form' : 'Report outage'}</button>}
+            {role === 'coordinator' && <button disabled={pending} onClick={() => start('start_evening_handoff')}>Evening shift handoff</button>}
             <button disabled={pending} onClick={() => start()}>Start a new drill</button>
           </div>
         </div>
@@ -310,8 +337,8 @@ const actionNames: Record<string, string> = {
   assign: 'Assign responder', acknowledge: 'Acknowledge assignment', update: 'Post repair update',
   ready: 'Mark repair ready', pass: 'Confirm local recovery', fail: 'Record failed check', reopen: 'Reopen outage',
 };
-function Detail({ pair, snapshot, submit, live, lastSync, pending, message }: ConnectionInfo & {
-  pair: Pair; snapshot: Snapshot; submit: Submit; pending: boolean; message: string;
+function Detail({ pair, snapshot, submit, live, lastSync, pending, message, readOnly = false }: ConnectionInfo & {
+  pair: Pair; snapshot: Snapshot; submit: Submit; pending: boolean; message: string; readOnly?: boolean;
 }) {
   const [draftBase, setDraftBase] = useState<Pair>();
   const [note, setNote] = useState('');
@@ -364,7 +391,7 @@ function Detail({ pair, snapshot, submit, live, lastSync, pending, message }: Co
       )}</ul>
       <button type="button" disabled={disabled} onClick={() => setDraftBase(pair)}>Use current record</button>
     </div>}
-    {(actions.length > 0 || draftBase) && <form onSubmit={change}>
+    {!readOnly && (actions.length > 0 || draftBase) && <form onSubmit={change}>
       {actions.includes('assign') && <label>Responder<select name="assigned" required value={responder} disabled={pending}
         onChange={event => { startDraft(); setAssigned(event.target.value); }}>
         {!responder && <option value="">Select a responder</option>}

@@ -7,6 +7,7 @@ export type PairEvent = { pair_id: string; revision: number; actor: string; acti
 export type Incident = { id: string; title: string };
 export type Person = { user_id: string; label: string };
 export type Snapshot = {
+  scenario?: 'evening_handoff' | null;
   drill_started_at: string; read_at: string;
   member: Person & { role: Role; location: string | null };
   pairs: Pair[]; incidents: Incident[]; events: PairEvent[]; people: Person[];

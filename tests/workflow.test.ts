@@ -223,3 +223,31 @@ test.skipIf(process.env.DRILL_TEST_BACKEND !== 'supabase')('live Supabase accept
     await Promise.all(clients.map(client => client.auth.signOut({ scope: 'local' })));
   }
 }, 30000);
+
+test('evening handoff seeds four repeatable statuses in independent drills', async () => {
+  const first = randomUUID();
+  const second = randomUUID();
+  const sql = (user: string, query: string, args: unknown[] = []) => asUser(db, user, tx => tx.query(query, args));
+  const start = async (user: string) => (await sql(user, 'select start_evening_handoff() as id')).rows[0].id;
+  const read = async (user: string, id: string) =>
+    (await sql(user, 'select drill_snapshot($1) as snapshot', [id])).rows[0].snapshot;
+  const firstDrill = await start(first);
+  const secondDrill = await start(second);
+  expect(firstDrill).not.toBe(secondDrill);
+  expect(await read(second, firstDrill)).toBeNull();
+  expect(await read(first, secondDrill)).toBeNull();
+  for (const view of [await read(first, firstDrill), await read(second, secondDrill)]) {
+    expect(view.scenario).toBe('evening_handoff');
+    expect(view.pairs.map(({ service, status }) => [service, status])).toEqual([
+      ['Bedside phones', 'Reported'], ['Lab network', 'Verified'],
+      ['Pharmacy lift', 'Awaiting ward verification'], ['Scheduling terminals', 'In progress'],
+    ]);
+    const old = view.pairs[0];
+    expect(old.owner).toBeNull();
+    expect(Date.parse(view.drill_started_at) - Date.parse(view.events.find(event => event.pair_id === old.id).recorded_at))
+      .toBeGreaterThan(3 * 60 * 60 * 1000);
+    const lab = view.pairs[1];
+    expect(view.events.filter(event => event.pair_id === lab.id).map(({ action }) => action))
+      .toEqual(['pass', 'ready', 'acknowledge', 'assign', 'report']);
+  }
+});
